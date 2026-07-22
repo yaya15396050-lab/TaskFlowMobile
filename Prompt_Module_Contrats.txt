@@ -1,0 +1,29 @@
+PROMPT — ANALYSE ET IMPLÉMENTATION DU MODULE CONTRATS
+
+Nous allons maintenant travailler sur le module Contrats.
+
+Avant toute modification, analyse le projet existant, le fichier implementation_plan.md et le backend Laravel (C:\laragon\www\CRM_old-main).
+
+OBJECTIFS
+- Remplacer le module Documents par le module Contrats sans modifier le design.
+- Vérifier si le module Contrats existe déjà, même partiellement.
+- Vérifier ce qui est déjà implémenté, ce qui est incomplet et ce qui manque.
+- Vérifier le fonctionnement des contrats côté Laravel.
+- Identifier les API existantes, celles déjà utilisées par le mobile, celles non utilisées et celles à créer.
+- Vérifier si le backend permet la génération, l'impression et le téléchargement des contrats (PDF, DOCX ou autre).
+- Ne jamais inventer une API.
+
+ANALYSE OBLIGATOIRE
+1. Analyse de l'existant React Native.
+2. Analyse de implementation_plan.md.
+3. Analyse complète du backend Laravel.
+4. Audit des API.
+5. Proposition d'un plan d'implémentation.
+
+CONTRAINTES
+- Ne pas modifier le design.
+- Réutiliser le code existant.
+- Respecter l'architecture React Native Expo ↔ Laravel.
+- Considérer Laravel comme la source de vérité.
+- Corriger uniquement ce qui est nécessaire.
+- Expliquer chaque modification avant de coder.
