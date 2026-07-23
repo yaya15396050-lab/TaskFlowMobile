@@ -2,8 +2,9 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useState, useEffect } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator } from 'react-native';
+import api from '@/services/api-service';
 
 const TABS = ['Aperçu', 'Tâches', 'Factures', 'Fichiers', 'Activité'];
 
@@ -13,9 +14,36 @@ export default function DiligenceDetailScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
   const [activeTab, setActiveTab] = useState('Aperçu');
+  const [project, setProject] = useState<any>(null);
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDetails = async () => {
+      try {
+        const resp = await api.get(`/diligences/${id}`);
+        setProject(resp.data);
+        // Charger les tâches associées à ce projet
+        const taskResp = await api.get('/tasks', { params: { project_id: id } });
+        setTasks(taskResp.data || []);
+      } catch (e) {
+        console.error('Erreur diligence detail:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDetails();
+  }, [id]);
 
   const renderContent = () => {
+    if (loading) {
+      return <ActivityIndicator size="large" color={themeColors.accent} style={{ marginTop: 50 }} />;
+    }
+
     if (activeTab === 'Aperçu') {
+      const statusColor = project?.status === 'finished' ? '#2ecc71' : project?.status === 'in progress' ? '#3498db' : '#f39c12';
+      const statusLabel = project?.status === 'finished' ? 'TERMINÉE' : project?.status === 'in progress' ? 'EN COURS' : 'EN ATTENTE';
+
       return (
         <>
           {/* Progress Card */}
@@ -24,13 +52,13 @@ export default function DiligenceDetailScreen() {
               <View>
                 <Text style={[styles.label, { color: themeColors.textSecondary }]}>Statut</Text>
                 <View style={styles.statusBadge}>
-                  <View style={[styles.statusDot, { backgroundColor: '#679C0D' }]} />
-                  <Text style={styles.statusText}>TERMINÉE</Text>
+                  <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+                  <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
                 </View>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[styles.label, { color: themeColors.textSecondary }]}>Progression</Text>
-                <Text style={[styles.progressVal, { color: themeColors.text }]}>0%</Text>
+                <Text style={[styles.progressVal, { color: themeColors.text }]}>{project?.completion_percent ?? 0}%</Text>
               </View>
             </View>
 
@@ -39,42 +67,46 @@ export default function DiligenceDetailScreen() {
                 <Ionicons name="calendar-outline" size={16} color={themeColors.textSecondary} />
                 <View>
                   <Text style={styles.dateLabel}>Début</Text>
-                  <Text style={styles.dateText}>27/11/2024</Text>
+                  <Text style={styles.dateText}>{project?.start_date || 'N/A'}</Text>
                 </View>
               </View>
               <View style={styles.dateBox}>
                 <Ionicons name="flag-outline" size={16} color="#e74c3c" />
                 <View>
                   <Text style={styles.dateLabel}>Limite</Text>
-                  <Text style={styles.dateText}>06/01/2025</Text>
+                  <Text style={styles.dateText}>{project?.deadline || 'N/A'}</Text>
                 </View>
               </View>
             </View>
           </View>
 
           {/* Client Card */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Client</Text>
-          </View>
-          <View style={[styles.clientCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
-            <View style={styles.clientInfo}>
-              <View style={styles.avatarLarge}>
-                <Text style={styles.avatarText}>MA</Text>
+          {project?.client_name && (
+            <>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Client</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.clientName, { color: themeColors.text }]}>Miss assemien</Text>
-                <Text style={[styles.clientCompany, { color: themeColors.textSecondary }]}>SUBLIME START</Text>
-                <View style={styles.countryRow}>
-                  <Ionicons name="location-outline" size={12} color={themeColors.textSecondary} />
-                  <Text style={styles.countryText}>Côte d'Ivoire</Text>
+              <View style={[styles.clientCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
+                <View style={styles.clientInfo}>
+                  <View style={styles.avatarLarge}>
+                    <Text style={styles.avatarText}>
+                      {(project.client_name || 'C').substring(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.clientName, { color: themeColors.text }]}>{project.client_name}</Text>
+                    <Text style={[styles.clientCompany, { color: themeColors.textSecondary }]}>{project.client_email || ''}</Text>
+                    {project.client_country && (
+                      <View style={styles.countryRow}>
+                        <Ionicons name="location-outline" size={12} color={themeColors.textSecondary} />
+                        <Text style={styles.countryText}>{project.client_country}</Text>
+                      </View>
+                    )}
+                  </View>
                 </View>
               </View>
-            </View>
-            <TouchableOpacity style={styles.msgBtn}>
-              <Ionicons name="logo-whatsapp" size={18} color="#FFF" />
-              <Text style={styles.msgBtnText}>Message WhatsApp</Text>
-            </TouchableOpacity>
-          </View>
+            </>
+          )}
 
           {/* Stats Grid */}
           <View style={styles.sectionHeader}>
@@ -82,10 +114,10 @@ export default function DiligenceDetailScreen() {
           </View>
           <View style={styles.statsGrid}>
             {[
-              { label: 'Budget', value: '0 FCFA', icon: 'wallet-outline' },
-              { label: 'Heures', value: '0.00', icon: 'time-outline' },
-              { label: 'Gains', value: '0 FCFA', icon: 'trending-up-outline' },
-              { label: 'Profit', value: '0 FCFA', icon: 'cash-outline' },
+              { label: 'Budget', value: project?.budget ? `${Number(project.budget).toLocaleString()} FCFA` : '0 FCFA', icon: 'wallet-outline' },
+              { label: 'Heures', value: project?.hours_logged ?? '0', icon: 'time-outline' },
+              { label: 'Gains', value: project?.earnings ? `${Number(project.earnings).toLocaleString()} FCFA` : '0 FCFA', icon: 'trending-up-outline' },
+              { label: 'Tâches', value: project?.tasks_count ?? '0', icon: 'list-outline' },
             ].map((stat, i) => (
               <View key={i} style={[styles.statCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
                 <View style={styles.statIconBg}>
@@ -104,22 +136,33 @@ export default function DiligenceDetailScreen() {
       return (
         <View>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Tâches associées</Text>
+            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Tâches associées ({tasks.length})</Text>
           </View>
-          {[1, 2, 3].map((i) => (
-            <View key={i} style={[styles.taskMiniCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
-              <TouchableOpacity style={styles.miniCheck}>
-                <Ionicons name="square-outline" size={20} color={themeColors.textSecondary} />
-              </TouchableOpacity>
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.taskMiniTitle, { color: themeColors.text }]}>Étape de vérification #{i}</Text>
-                <Text style={{ fontSize: 11, color: themeColors.textSecondary, marginTop: 2 }}>Responsable : Williams Guy</Text>
-              </View>
-              <View style={styles.priorityMiniBadge}>
-                <Text style={styles.priorityMiniText}>HAUTE</Text>
-              </View>
-            </View>
-          ))}
+          {tasks.length === 0 ? (
+            <Text style={{ textAlign: 'center', color: themeColors.textSecondary, marginTop: 20 }}>Aucune tâche pour ce projet.</Text>
+          ) : (
+            tasks.map((task) => {
+              const taskStatusColor = task.status === 'complete' ? '#2ecc71' : task.status === 'in progress' ? '#3498db' : '#f39c12';
+              return (
+                <View key={task.id} style={[styles.taskMiniCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
+                  <TouchableOpacity style={styles.miniCheck}>
+                    <Ionicons
+                      name={task.status === 'complete' ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={task.status === 'complete' ? '#2ecc71' : themeColors.textSecondary}
+                    />
+                  </TouchableOpacity>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={[styles.taskMiniTitle, { color: themeColors.text }]}>{task.heading}</Text>
+                    <Text style={{ fontSize: 11, color: themeColors.textSecondary, marginTop: 2 }}>Priorité : {task.priority}</Text>
+                  </View>
+                  <View style={[styles.priorityMiniBadge, { backgroundColor: taskStatusColor + '20' }]}>
+                    <Text style={[styles.priorityMiniText, { color: taskStatusColor }]}>{task.status?.toUpperCase()}</Text>
+                  </View>
+                </View>
+              );
+            })
+          )}
         </View>
       );
     }
@@ -142,7 +185,7 @@ export default function DiligenceDetailScreen() {
           <Ionicons name="arrow-back" size={24} color="#FFCC00" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle} numberOfLines={1}>Congé de fin d'année DC-K</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{project?.project_name || `Diligence #${id}`}</Text>
           <Text style={styles.headerSub}>Diligences • ID: {id}</Text>
         </View>
         <TouchableOpacity style={styles.pinBtn}>

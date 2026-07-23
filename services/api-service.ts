@@ -1,8 +1,8 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 
-export const API_URL = 'https://tacheflux.dc-knowing.com';
+export const API_URL = 'https://tacheflux.dc-knowing.com/api/';
 
 const api = axios.create({
     baseURL: API_URL,

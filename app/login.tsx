@@ -17,7 +17,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import api from '@/services/api-service';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secure-store';
 
 export default function LoginScreen() {
   const router = useRouter();

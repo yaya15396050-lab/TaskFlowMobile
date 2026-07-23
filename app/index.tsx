@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secure-store';
 
 export default function Index() {
   const [redirectTo, setRedirectTo] = useState<'/' | '/login' | null>(null);

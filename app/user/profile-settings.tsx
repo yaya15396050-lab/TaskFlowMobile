@@ -3,9 +3,10 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import { Alert, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from 'react-native';
+import * as SecureStore from '@/services/secure-store';
 import api from '@/services/api-service';
+import * as ImagePicker from 'expo-image-picker';
 
 type TabType = 'profile' | 'emergency' | 'documents';
 
@@ -50,11 +51,11 @@ export default function ProfileSettingsScreen() {
 
   const handleUpdatePassword = async () => {
     if (!password) {
-      alert('Veuillez saisir un nouveau mot de passe');
+      Alert.alert('Erreur', 'Veuillez saisir un nouveau mot de passe');
       return;
     }
     if (password !== confirmPassword) {
-      alert('Les mots de passe ne correspondent pas');
+      Alert.alert('Erreur', 'Les mots de passe ne correspondent pas');
       return;
     }
 
@@ -65,15 +66,73 @@ export default function ProfileSettingsScreen() {
         new_password: password,
         new_password_confirmation: confirmPassword
       });
-      alert(response.data.message);
+      Alert.alert('Succès', response.data.message);
       setCurrentPassword('');
       setPassword('');
       setConfirmPassword('');
     } catch (error: any) {
       const msg = error.response?.data?.error || 'Une erreur est survenue';
-      alert(msg);
+      Alert.alert('Erreur', msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUpdateProfile = async () => {
+    setLoading(true);
+    try {
+      const response = await api.put('/profile', {
+        name: name.trim() || undefined,
+        mobile: mobile.trim() || undefined,
+      });
+      // Mettre à jour le cache local
+      if (userData) {
+        const updated = { ...userData, name: name, mobile: mobile };
+        await SecureStore.setItemAsync('user_data', JSON.stringify(updated));
+        setUserData(updated);
+      }
+      Alert.alert('Succès', 'Profil mis à jour avec succès !');
+    } catch (error: any) {
+      const msg = error.response?.data?.error || 'Erreur lors de la mise à jour';
+      Alert.alert('Erreur', msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePickAvatar = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission refusée', 'Vous devez autoriser l\'accès à la galerie.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      const formData = new FormData();
+      formData.append('avatar', {
+        uri: asset.uri,
+        type: asset.mimeType || 'image/jpeg',
+        name: `avatar.${asset.uri.split('.').pop()}`,
+      } as any);
+      try {
+        const resp = await api.post('/profile/avatar', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        if (userData) {
+          const updated = { ...userData, avatar: resp.data.avatar_url };
+          await SecureStore.setItemAsync('user_data', JSON.stringify(updated));
+          setUserData(updated);
+        }
+        Alert.alert('Succès', 'Photo de profil mise à jour !');
+      } catch (err: any) {
+        Alert.alert('Erreur', err.response?.data?.error || 'Impossible d\'uploader la photo.');
+      }
     }
   };
 
@@ -104,7 +163,7 @@ export default function ProfileSettingsScreen() {
                   source={{ uri: userData?.avatar || 'https://www.gravatar.com/avatar/b8e84f064bc0bcfc29e102a823ae738b.png?s=200&d=mp' }}
                   style={styles.avatarLarge}
                 />
-                <TouchableOpacity style={styles.cameraBtn}>
+                <TouchableOpacity style={styles.cameraBtn} onPress={handlePickAvatar}>
                   <Ionicons name="camera" size={20} color="#181818" />
                 </TouchableOpacity>
               </View>
@@ -113,6 +172,47 @@ export default function ProfileSettingsScreen() {
               </Text>
             </View>
 
+            {/* Informations personnelles */}
+            <View style={[styles.card, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border, padding: 20, borderRadius: 20, borderWidth: 1, marginBottom: 15 }]}>
+              <Text style={[styles.sectionTitle, { color: themeColors.text, marginBottom: 15 }]}>Informations personnelles</Text>
+
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: themeColors.textSecondary }]}>Nom complet</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: themeColors.background, color: themeColors.text, borderColor: themeColors.border }]}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Votre nom"
+                  placeholderTextColor="#888"
+                />
+              </View>
+
+              <View style={[styles.inputGroup, { marginTop: 15 }]}>
+                <Text style={[styles.label, { color: themeColors.textSecondary }]}>Téléphone</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: themeColors.background, color: themeColors.text, borderColor: themeColors.border }]}
+                  value={mobile}
+                  onChangeText={setMobile}
+                  placeholder="Numéro de téléphone"
+                  placeholderTextColor="#888"
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              <TouchableOpacity 
+                style={[styles.saveBtn, { marginTop: 20, opacity: loading ? 0.7 : 1 }]} 
+                onPress={handleUpdateProfile}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#181818" />
+                ) : (
+                  <Text style={styles.saveBtnText}>Sauvegarder le profil</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Changer le mot de passe */}
             <View style={[styles.card, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border, padding: 20, borderRadius: 20, borderWidth: 1 }]}>
                <Text style={[styles.sectionTitle, { color: themeColors.text, marginBottom: 15 }]}>Changer le mot de passe</Text>
                

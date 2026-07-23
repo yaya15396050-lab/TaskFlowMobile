@@ -4,7 +4,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '@/services/api-service';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/services/secure-store';
 import { useEffect, useState } from 'react';
 
 const FILTERS = ['Tous', 'À jour', 'En retard', 'En attente'];
