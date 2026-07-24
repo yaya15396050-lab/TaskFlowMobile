@@ -15,7 +15,6 @@ OBJECTIFS
 
 ANALYSE OBLIGATOIRE
 1. Analyse de l'existant React Native.
-2. Analyse de implementation_plan.md.
 3. Analyse complète du backend Laravel.
 4. Audit des API.
 5. Proposition d'un plan d'implémentation.

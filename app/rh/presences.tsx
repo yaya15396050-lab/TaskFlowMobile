@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, TouchableOpacity, ScrollView, ActivityIndicator, Alert, RefreshControl, Modal, TextInput } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Animated, ActivityIndicator, Alert, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -17,10 +17,6 @@ export default function AttendanceScreen() {
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  
-  // Search & detail modal states
-  const [search, setSearch] = useState('');
-  const [selectedLog, setSelectedLog] = useState<any>(null);
 
   // Mise à jour de l'horloge chaque seconde
   useEffect(() => {
@@ -51,34 +47,18 @@ export default function AttendanceScreen() {
   }, []);
 
   const handleClockAction = async () => {
-    Alert.alert(
-      'Confirmer le pointage',
-      `Voulez-vous enregistrer votre pointage de ${isClockedIn ? 'départ' : 'début de service'} ?`,
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Confirmer',
-          onPress: async () => {
-            setSubmitting(true);
-            try {
-              const response = await api.post('/clock-in-out');
-              Alert.alert('Succès', response.data.message);
-              fetchAttendanceData();
-            } catch (error) {
-              console.error('Erreur pointage:', error);
-              Alert.alert('Erreur', 'Impossible de valider le pointage.');
-            } finally {
-              setSubmitting(false);
-            }
-          }
-        }
-      ]
-    );
+    setSubmitting(true);
+    try {
+      const response = await api.post('/clock-in-out');
+      Alert.alert('Succès', response.data.message);
+      fetchAttendanceData(); // Rafraîchir après action
+    } catch (error) {
+      console.error('Erreur pointage:', error);
+      Alert.alert('Erreur', 'Impossible de valider le pointage.');
+    } finally {
+      setSubmitting(false);
+    }
   };
-
-  const filteredHistory = history.filter(log =>
-    log.date.toLowerCase().includes(search.toLowerCase())
-  );
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
@@ -146,27 +126,11 @@ export default function AttendanceScreen() {
         <View style={styles.historySection}>
           <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Historique de pointage</Text>
           
-          {/* Recherche */}
-          <View style={[styles.searchBar, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
-            <Ionicons name="search-outline" size={20} color={themeColors.textSecondary} />
-            <TextInput
-              style={[styles.searchInput, { color: themeColors.text }]}
-              placeholder="Rechercher par date..."
-              placeholderTextColor={themeColors.textSecondary}
-              value={search}
-              onChangeText={setSearch}
-            />
-          </View>
-
           {loading ? (
             <ActivityIndicator size="small" color={themeColors.accent} />
-          ) : filteredHistory.length > 0 ? (
-            filteredHistory.map(log => (
-              <TouchableOpacity
-                key={log.id}
-                style={[styles.logItem, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}
-                onPress={() => setSelectedLog(log)}
-              >
+          ) : history.length > 0 ? (
+            history.map(log => (
+              <View key={log.id} style={[styles.logItem, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
                 <View style={styles.logDateBox}>
                   <Text style={[styles.logDate, { color: themeColors.text }]}>{log.date}</Text>
                   <Text style={styles.logTotal}>{log.total}</Text>
@@ -181,7 +145,7 @@ export default function AttendanceScreen() {
                     <Text style={[styles.timeValue, { color: themeColors.text }]}>{log.out}</Text>
                   </View>
                 </View>
-              </TouchableOpacity>
+              </View>
             ))
           ) : (
             <Text style={{ textAlign: 'center', color: themeColors.textSecondary, marginTop: 20 }}>
@@ -190,46 +154,6 @@ export default function AttendanceScreen() {
           )}
         </View>
       </ScrollView>
-
-      {/* Modal Détails */}
-      <Modal
-        visible={!!selectedLog}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setSelectedLog(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: themeColors.cardBackground }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: themeColors.text }]}>Détails du pointage</Text>
-              <TouchableOpacity onPress={() => setSelectedLog(null)}>
-                <Ionicons name="close" size={24} color={themeColors.text} />
-              </TouchableOpacity>
-            </View>
-
-            {selectedLog && (
-              <View style={styles.modalBody}>
-                <View style={styles.infoRow}>
-                  <Text style={[styles.infoLabel, { color: themeColors.textSecondary }]}>Date</Text>
-                  <Text style={[styles.infoValue, { color: themeColors.text }]}>{selectedLog.date}</Text>
-                </View>
-                <View style={styles.infoRow}>
-                  <Text style={[styles.infoLabel, { color: themeColors.textSecondary }]}>Heure d'arrivée (IN)</Text>
-                  <Text style={[styles.infoValue, { color: themeColors.text }]}>{selectedLog.in}</Text>
-                </View>
-                <View style={styles.infoRow}>
-                  <Text style={[styles.infoLabel, { color: themeColors.textSecondary }]}>Heure de départ (OUT)</Text>
-                  <Text style={[styles.infoValue, { color: themeColors.text }]}>{selectedLog.out || 'Non pointé'}</Text>
-                </View>
-                <View style={styles.infoRow}>
-                  <Text style={[styles.infoLabel, { color: themeColors.textSecondary }]}>Total travaillé</Text>
-                  <Text style={[styles.infoValue, { color: themeColors.accent }]}>{selectedLog.total}</Text>
-                </View>
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -283,16 +207,6 @@ const styles = StyleSheet.create({
   locationText: { fontSize: 13, fontWeight: '700' },
   historySection: { padding: 25 },
   sectionTitle: { fontSize: 18, fontWeight: '900', marginBottom: 20 },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 15,
-    paddingHorizontal: 12,
-    height: 48,
-    marginBottom: 20,
-  },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 15 },
   logItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -309,32 +223,4 @@ const styles = StyleSheet.create({
   timeTag: { alignItems: 'center' },
   timeLabel: { fontSize: 10, color: '#AAA', fontWeight: '800', marginBottom: 2 },
   timeValue: { fontSize: 14, fontWeight: '800' },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    padding: 24,
-    paddingBottom: 40,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  modalTitle: { fontSize: 20, fontWeight: '800' },
-  modalBody: { gap: 16 },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
-    paddingBottom: 12,
-  },
-  infoLabel: { fontSize: 14, fontWeight: '600' },
-  infoValue: { fontSize: 14, fontWeight: '800' },
 });

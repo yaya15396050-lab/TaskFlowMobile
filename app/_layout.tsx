@@ -2,70 +2,47 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
-
-import { useEffect } from 'react';
 import { Platform } from 'react-native';
-import * as KeepAwake from 'expo-keep-awake';
+import { useEffect } from 'react';
+
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
-  anchor: '(tabs)',
+  initialRouteName: 'login',
 };
 
-export default function RootLayout() {
-  // Activate keep-awake safely: avoid requesting WakeLock on web when
-  // the document is not visible (otherwise Wake Lock API rejects).
-  const colorScheme = useColorScheme();
-
+// Create a custom hook that safely handles keep awake
+function useSafeKeepAwake() {
   useEffect(() => {
-    let activated = false;
-    let activationPromise: Promise<any> | null = null;
-
-    const activate = async () => {
-      try {
-        if (Platform.OS !== 'web') {
-          await (KeepAwake as any).activateKeepAwakeAsync?.();
-          activated = true;
-        } else {
-          if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-            await (KeepAwake as any).activateKeepAwakeAsync?.();
-            activated = true;
-          }
+    if (Platform.OS !== 'web') {
+      let isMounted = true;
+      
+      const enableKeepAwake = async () => {
+        try {
+          await activateKeepAwakeAsync();
+        } catch (e) {
+          console.warn('Keep awake error:', e);
         }
-      } catch (e: any) {
-        // don't crash the app for WakeLock errors on web
-        console.warn('KeepAwake activation failed:', e?.message || e);
-        activated = false;
-      }
-    };
-
-    activationPromise = activate();
-
-    return () => {
-      // Ensure we only call deactivate after activationPromise settles and only if activation succeeded
-      if (activationPromise) {
-        activationPromise.then(() => {
-          if (activated) {
-            try {
-              (KeepAwake as any).deactivateKeepAwakeAsync?.();
-            } catch (e) {
-              // ignore deactivation errors
-            }
-          }
-        }).catch(() => {
-          // activation failed, nothing to deactivate
-        });
-      } else {
-        if (activated) {
-          try {
-            (KeepAwake as any).deactivateKeepAwakeAsync?.();
-          } catch (e) {
-            // ignore
-          }
+      };
+      
+      enableKeepAwake();
+      
+      return () => {
+        isMounted = false;
+        try {
+          deactivateKeepAwake();
+        } catch (e) {
+          console.warn('Deactivate keep awake error:', e);
         }
-      }
-    };
+      };
+    }
   }, []);
+}
+
+export default function RootLayout() {
+  useSafeKeepAwake();
+  const colorScheme = useColorScheme();
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>

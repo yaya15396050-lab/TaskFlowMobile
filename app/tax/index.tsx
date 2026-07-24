@@ -4,7 +4,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect } from 'react';
-import api, { API_URL } from '@/services/api-service';
+import api from '@/services/api-service';
 
 export default function TaxSituationScreen() {
   const router = useRouter();
@@ -87,7 +87,7 @@ export default function TaxSituationScreen() {
         {item.document && (
           <TouchableOpacity 
             style={styles.downloadBtn}
-            onPress={() => Linking.openURL(`${API_URL}/user-uploads/situation-fiscale/${item.document}`)}
+            onPress={() => Linking.openURL(`https://flowtask.dc-knowing.com/user-uploads/situation-fiscale/${item.document}`)}
           >
             <Ionicons name="download-outline" size={18} color="#181818" />
             <Text style={styles.downloadText}>Justificatif</Text>

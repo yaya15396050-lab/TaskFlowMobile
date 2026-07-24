@@ -1,11 +1,11 @@
 import axios from 'axios';
-import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { router } from 'expo-router';
 
-export const API_URL = 'https://tacheflux.dc-knowing.com/api/';
+
 
 const api = axios.create({
-    baseURL: API_URL,
+    baseURL: 'https://tacheflux.dc-knowing.com/api',
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -50,14 +50,15 @@ const handleAuthFailure = async () => {
     }
 };
 
-// Intercepteur de requête : attache le token JWT uniquement dans le header Authorization
+// Intercepteur de requête : attache le token JWT
 api.interceptors.request.use(async (config) => {
     const token = await SecureStore.getItemAsync('user_token');
     if (token && !config.url?.includes('/login')) {
+        config.params = { ...config.params, token: token };
         config.headers.Authorization = `Bearer ${token}`;
-        console.log(`🚀 [API CALL] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+        console.log(`🚀 [API CALL] ${config.baseURL}${config.url}?token=...`);
     } else if (config.url?.includes('/login')) {
-        console.log(`🚀 [API CALL] POST ${config.baseURL}${config.url} (Login)`);
+        console.log(`🚀 [API CALL] ${config.baseURL}${config.url} (POST Login)`);
     } else {
         console.warn(`⚠️ Aucun token trouvé pour: ${config.url}`);
     }

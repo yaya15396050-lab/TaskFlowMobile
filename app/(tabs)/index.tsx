@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator, RefreshControl, Dimensions, FlatList } from 'react-native';
 import React, { useState, useEffect } from 'react';
 import api from '@/services/api-service';
-import * as SecureStore from '@/services/secure-store';
+import * as SecureStore from 'expo-secure-store';
+import { ExpoImage } from 'expo-image';
 
 const { width } = Dimensions.get('window');
 
@@ -94,7 +95,7 @@ export default function HomeScreen() {
       <View style={styles.missionFooter}>
         <View style={styles.progressContainer}>
           <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: ((item.progress || 50) + '%') as any, backgroundColor: item.color || themeColors.accent }]} />
+            <View style={[styles.progressFill, { width: (item.progress || 50) + '%', backgroundColor: item.color || themeColors.accent }]} />
           </View>
           <Text style={[styles.progressText, { color: themeColors.textSecondary }]}>{item.progress || 50}%</Text>
         </View>
@@ -176,7 +177,7 @@ export default function HomeScreen() {
             <Text style={[styles.gridLabel, { color: themeColors.text }]}>RH & Paie</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/customer-requests' as any)}>
+          <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/customer-requests')}>
             <View style={[styles.gridIcon, { backgroundColor: '#F3E5F5' }]}><Ionicons name="megaphone" size={24} color="#9C27B0" /></View>
             <Text style={[styles.gridLabel, { color: themeColors.text }]}>Support</Text>
           </TouchableOpacity>

@@ -1,21 +1,7 @@
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
-import * as SecureStore from '@/services/secure-store';
 
 export default function Index() {
-  const [redirectTo, setRedirectTo] = useState<'/' | '/login' | null>(null);
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      const token = await SecureStore.getItemAsync('user_token');
-      setRedirectTo(token ? '/' : '/login');
-    };
-    checkAuth();
-  }, []);
-
-  if (!redirectTo) {
-    return null;
-  }
-
-  return <Redirect href={redirectTo} />;
+  // In a real app, you would check for a stored token or auth state here.
+  // For now, we redirect to login to show the new design.
+  return <Redirect href="/login" />;
 }

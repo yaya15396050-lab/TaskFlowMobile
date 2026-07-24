@@ -55,7 +55,7 @@ export default function ExpensesScreen() {
     return (
       <TouchableOpacity 
         style={[styles.expenseCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}
-        onPress={() => router.push({ pathname: '/finance/depenses/[id]', params: { id: String(item.id) } } as any)}
+        onPress={() => router.push(`/finance/depenses/${item.id}`)}
       >
         <View style={styles.cardHeader}>
           <View style={[styles.iconContainer, { backgroundColor: (item.color || '#3498db') + '15' }]}>

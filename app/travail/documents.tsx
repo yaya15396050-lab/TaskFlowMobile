@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import api, { API_URL } from '@/services/api-service';
+import api from '@/services/api-service';
 
 export default function DocumentsScreen() {
   const router = useRouter();
@@ -30,13 +30,8 @@ export default function DocumentsScreen() {
     fetchDocuments();
   }, []);
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchDocuments();
-  };
-
   const downloadDocument = async (id: string, name: string) => {
-    const url = `${API_URL}/documents/${id}/download`;
+    const url = `https://dc-knowing.com/tache/public/api/documents/${id}/download`;
     // On ouvre dans le navigateur car le téléchargement direct sur mobile peut nécessiter des permissions complexes
     Linking.openURL(url);
   };

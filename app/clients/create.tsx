@@ -77,7 +77,7 @@ export default function CreateClientScreen() {
       Alert.alert('Succès', 'Le client a été enregistré avec succès.');
       
       if (type === 'save') {
-        router.push('/clients'); // Redirection vers la liste
+        router.push('/(tabs)/clients'); // Redirection vers la liste
       } else {
         // Reset form pour en ajouter un autre
         setForm({ ...form, companyName: '', leaderName: '', mobile: '', email: '', password: '' });

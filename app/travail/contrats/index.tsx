@@ -51,7 +51,6 @@ export default function ContractsScreen() {
   const renderContract = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={[styles.contractCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}
-      onPress={() => router.push(`/travail/contrats/${item.id}` as any)}
     >
       <View style={styles.cardHeader}>
         <View style={[styles.typeBadge, { backgroundColor: 'rgba(52, 152, 219, 0.1)' }]}>
@@ -63,7 +62,7 @@ export default function ContractsScreen() {
       </View>
 
       <Text style={[styles.contractTitle, { color: themeColors.text }]}>{item.subject}</Text>
-      <Text style={styles.clientName}>{item.client_name || 'Aucun client'}</Text>
+      <Text style={styles.clientName}>{item.type}</Text>
 
       <View style={styles.cardFooter}>
          <View style={styles.infoRow}>
@@ -104,34 +103,13 @@ export default function ContractsScreen() {
         </View>
       </View>
 
-      {loading && !refreshing ? (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color="#FFCC00" />
-        </View>
-      ) : (
-        <FlatList
-          data={filteredData}
-          renderItem={renderContract}
-          keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor="#FFCC00"
-            />
-          }
-          ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: 50 }}>
-              <Ionicons name="document-text-outline" size={60} color="#888" />
-              <Text style={{ color: '#888', marginTop: 15, fontSize: 16, fontWeight: '600' }}>
-                Aucun contrat trouvé
-              </Text>
-            </View>
-          }
-        />
-      )}
+      <FlatList
+        data={filteredData}
+        renderItem={renderContract}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+      />
     </View>
   );
 }

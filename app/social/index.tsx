@@ -4,7 +4,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect } from 'react';
-import api, { API_URL } from '@/services/api-service';
+import api from '@/services/api-service';
 
 export default function SocialSituationScreen() {
   const router = useRouter();
@@ -87,7 +87,7 @@ export default function SocialSituationScreen() {
         {item.document && (
           <TouchableOpacity 
             style={[styles.downloadBtn, { backgroundColor: '#3498db' }]}
-            onPress={() => Linking.openURL(`${API_URL}/user-uploads/situation-sociale/${item.document}`)}
+            onPress={() => Linking.openURL(`https://flowtask.dc-knowing.com/user-uploads/situation-sociale/${item.document}`)}
           >
             <Ionicons name="download-outline" size={18} color="#FFF" />
             <Text style={[styles.downloadText, { color: '#FFF' }]}>Attestation</Text>

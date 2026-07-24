@@ -41,17 +41,17 @@ export default function TasksScreen() {
 
     setSubmitting(true);
     try {
-      await api.post('/tasks', {
-        heading: newTitle,
-        description: newDescription || undefined,
-        priority: 'medium',
+      await api.post('/customer-requests/storeRequest', {
+        name: newTitle,
+        type_request: 'demande',
+        request_text: newDescription || newTitle,
       });
 
       setModalVisible(false);
       setNewTitle('');
       setNewDescription('');
-      fetchTasks();
-      Alert.alert('Succès', 'La tâche a été créée.');
+      fetchTasks(); // Recharger la liste
+      Alert.alert('Succès', 'Votre demande a été enregistrée.');
     } catch (error) {
       console.error('Erreur creation tâche:', error);
       Alert.alert('Erreur', 'Impossible de créer la tâche.');
@@ -70,8 +70,8 @@ export default function TasksScreen() {
   };
 
   const filteredTasks = tasks.filter(item =>
-    (item.heading || '').toLowerCase().includes(search.toLowerCase()) ||
-    (item.project_name || '').toLowerCase().includes(search.toLowerCase())
+    (item.name || '').toLowerCase().includes(search.toLowerCase()) ||
+    (item.request_text || '').toLowerCase().includes(search.toLowerCase())
   );
 
   const getStatusColor = (status: string) => {
@@ -87,23 +87,23 @@ export default function TasksScreen() {
     <View style={[styles.taskCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
       <TouchableOpacity style={styles.checkCircle}>
         <Ionicons
-          name={item.status === 'complete' ? "checkbox" : "square-outline"}
+          name={item.status === 'terminé' ? "checkbox" : "square-outline"}
           size={24}
-          color={item.status === 'complete' ? themeColors.accent : themeColors.border}
+          color={item.status === 'terminé' ? themeColors.accent : themeColors.border}
         />
       </TouchableOpacity>
 
       <View style={styles.taskInfo}>
-        <Text style={[styles.taskTitle, { color: themeColors.text }]}>{item.heading || 'Sans titre'}</Text>
-        <Text style={styles.projectName}>{item.project_name || 'Général'}</Text>
+        <Text style={[styles.taskTitle, { color: themeColors.text }]}>{item.name || 'Sans titre'}</Text>
+        <Text style={styles.projectName}>{item.type_request || 'Général'}</Text>
 
         <View style={styles.taskMeta}>
           <View style={[styles.priorityBadge, { backgroundColor: getStatusColor(item.status) + '20' }]}>
-            <Text style={[styles.priorityText, { color: getStatusColor(item.status) }]}>{item.priority || 'medium'}</Text>
+            <Text style={[styles.priorityText, { color: getStatusColor(item.status) }]}>{item.status || 'N/A'}</Text>
           </View>
           <View style={styles.dateInfo}>
             <Ionicons name="calendar-outline" size={14} color={themeColors.textSecondary} />
-            <Text style={[styles.dateText, { color: themeColors.textSecondary }]}>{item.due_date || 'Pas de date'}</Text>
+            <Text style={[styles.dateText, { color: themeColors.textSecondary }]}>{item.due_date || item.created_at || 'Pas de date'}</Text>
           </View>
         </View>
       </View>

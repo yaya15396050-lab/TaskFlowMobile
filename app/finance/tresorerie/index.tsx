@@ -51,7 +51,7 @@ export default function TresorerieScreen() {
     return (amount || 0).toLocaleString('fr-FR') + ' FCFA';
   };
 
-  const renderItem = ({ item }: { item: any }) => (
+  const renderItem = ({ item }: { item: typeof TRESORERIE_DATA[0] }) => (
     <View style={[styles.card, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
       <View style={styles.cardHeader}>
         <View style={[styles.iconContainer, { backgroundColor: item.paymentType === 'Banque' ? '#3498db20' : '#2ecc7120' }]}>
@@ -80,7 +80,7 @@ export default function TresorerieScreen() {
         </View>
         <TouchableOpacity 
           style={styles.detailsBtn}
-          onPress={() => router.push({ pathname: '/finance/tresorerie/[id]', params: { id: String(item.id) } } as any)}
+          onPress={() => router.push(`/tresorerie/${item.id}`)}
         >
           <Text style={styles.detailsBtnText}>Détails</Text>
           <Ionicons name="chevron-forward" size={16} color="#FFCC00" />

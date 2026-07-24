@@ -17,7 +17,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import api from '@/services/api-service';
-import * as SecureStore from '@/services/secure-store';
+import * as SecureStore from 'expo-secure-store';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -30,19 +30,13 @@ export default function LoginScreen() {
   const [rememberMe, setRememberMe] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleLogin = async () => {
-    setErrorMessage(null);
-
     if (!email || !password) {
-      const msg = 'Veuillez remplir tous les champs';
-      setErrorMessage(msg);
-      if (Platform.OS !== 'web') Alert.alert('Erreur', msg);
+      Alert.alert('Erreur', 'Veuillez remplir tous les champs');
       return;
     }
 
-    console.log('Login attempt', { email });
     setLoading(true);
     try {
       const response = await api.post('/login', {
@@ -51,16 +45,8 @@ export default function LoginScreen() {
         device_name: Platform.OS + '_' + (Platform.Version || 'unknown'),
       });
 
-      console.log('Login response', response?.data);
       const { token, user } = response.data;
-
-      if (!token || !user) {
-        const msg = 'Réponse API invalide. Impossible de se connecter.';
-        setErrorMessage(msg);
-        if (Platform.OS !== 'web') Alert.alert('Échec de la connexion', msg);
-        return;
-      }
-
+      
       // On crée un objet utilisateur épuré pour éviter l'erreur de taille SecureStore (> 2048 octets)
       const minimalUser = {
         id: user.id,
@@ -76,7 +62,9 @@ export default function LoginScreen() {
       await SecureStore.setItemAsync('user_data', JSON.stringify(minimalUser));
       
       console.log('Login réussi', { user: minimalUser, token: cleanToken });
-      router.replace('/');
+
+      // Redirection vers le dashboard
+      router.replace('/(tabs)');
     } catch (error: any) {
       console.error('Erreur de connexion', error.response?.data || error.message);
       
@@ -85,12 +73,9 @@ export default function LoginScreen() {
         errorMsg = 'Email ou mot de passe incorrect.';
       } else if (error.message === 'Network Error') {
         errorMsg = 'Erreur réseau : Vérifiez l\'URL de votre API dans services/api-service.ts';
-      } else if (error.response?.data?.message) {
-        errorMsg = error.response.data.message;
       }
 
-      setErrorMessage(errorMsg);
-      if (Platform.OS !== 'web') Alert.alert('Échec de la connexion', errorMsg);
+      Alert.alert('Échec de la connexion', errorMsg);
     } finally {
       setLoading(false);
     }
@@ -102,7 +87,7 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.container, { backgroundColor: themeColors.background }]}
     >
-      <ScrollView contentContainerStyle={styles.scrollContainer} bounces={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.scrollContainer} bounces={false}>
         {/* Black Header (Premium Look) */}
         <View style={styles.header}>
           <Image 
@@ -113,7 +98,7 @@ export default function LoginScreen() {
           <Text style={styles.headerWelcome}>Projets • Diligences • Tâches</Text>
         </View>
 
-        <View style={[styles.formContent, { backgroundColor: themeColors.background }]}>
+        <View style={styles.formContent}>
           <Text style={[styles.title, { color: themeColors.text }]}>
             Bienvenue sur DCK FLOW TASK! 👋
           </Text>
@@ -197,10 +182,6 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          {errorMessage ? (
-            <Text style={[styles.errorMessage, { color: '#ff5252' }]}>{errorMessage}</Text>
-          ) : null}
-
           {/* Login Button */}
           <TouchableOpacity 
             style={[styles.loginButton, { backgroundColor: themeColors.accent, opacity: loading ? 0.7 : 1 }]} 
@@ -258,6 +239,7 @@ const styles = StyleSheet.create({
   formContent: {
     padding: 24,
     marginTop: -20,
+    backgroundColor: '#FFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     flex: 1,
@@ -381,9 +363,4 @@ const styles = StyleSheet.create({
   signupText: {
     fontSize: 14,
   },
-  errorMessage: {
-    marginTop: 12,
-    marginBottom: 8,
-    fontSize: 14,
-    fontWeight: '600',
-  },});
+});

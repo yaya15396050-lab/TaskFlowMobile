@@ -3,8 +3,7 @@ import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import api from '@/services/api-service';
+import { useState } from 'react';
 
 const MOCK_CATEGORIES = [
   { id: 'all', name: 'Tous' },
@@ -113,7 +112,7 @@ export default function KnowledgeBaseScreen() {
           <Text style={styles.headerTitle}>Base de connaissances</Text>
           <TouchableOpacity 
             style={styles.addBtn}
-            onPress={() => router.push('/travail/knowledge-base/create')}
+            onPress={() => router.push('/knowledge-base/create')}
           >
             <Ionicons name="add-circle" size={28} color="#FFCC00" />
           </TouchableOpacity>

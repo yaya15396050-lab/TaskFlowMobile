@@ -33,8 +33,8 @@ export default function InvoiceDetailScreen() {
       await Share.share({
         message: `Facture ${invoice.number} - ${invoice.client} : ${invoice.amount} ${invoice.currency}`,
       });
-    } catch (error: any) {
-      console.log(error?.message ?? error);
+    } catch (error) {
+      console.log(error.message);
     }
   };
 

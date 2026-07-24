@@ -14,12 +14,14 @@ export default function MessagesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [conversations, setConversations] = useState<any[]>([]);
-  const [contacts, setContacts] = useState<any[]>([]);
+  const [contacts, setContacts] = useState<{employee: any[], client: any[]}>({employee: [], client: []});
   const [search, setSearch] = useState('');
 
   // New conversation modal state
   const [isNewVisible, setIsNewVisible] = useState(false);
+  const [userType, setUserType] = useState<'employee' | 'client'>('employee');
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [initialMsg, setInitialMsg] = useState('');
 
   const fetchConversations = async () => {
     try {
@@ -36,8 +38,8 @@ export default function MessagesScreen() {
 
   const fetchContacts = async () => {
     try {
-      const response = await api.get('/users');
-      setContacts(response.data || []);
+      const response = await api.get('/chat-contacts');
+      setContacts(response.data);
     } catch (error) {
       console.error('Erreur chargement contacts:', error);
     }
@@ -58,13 +60,16 @@ export default function MessagesScreen() {
 
   const handleStartConversation = () => {
     if (selectedUserId) {
-      const user = contacts.find(u => u.id === selectedUserId);
+      const userList = userType === 'employee' ? contacts.employee : contacts.client;
+      const user = userList.find(u => u.id === selectedUserId);
       setIsNewVisible(false);
       router.push({
         pathname: '/messages/[id]',
         params: { id: selectedUserId, name: user?.name || 'Inconnu' }
       });
+      // Reset state for next time
       setSelectedUserId(null);
+      setInitialMsg('');
     }
   };
 
@@ -161,12 +166,28 @@ export default function MessagesScreen() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
+              {/* Toggle Collaborateur / Client */}
+              <View style={styles.typeToggle}>
+                <TouchableOpacity
+                  style={[styles.typeBtn, userType === 'employee' && styles.typeBtnActive]}
+                  onPress={() => { setUserType('employee'); setSelectedUserId(null); }}
+                >
+                  <Text style={[styles.typeBtnText, userType === 'employee' && styles.typeBtnTextActive]}>Collaborateur</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.typeBtn, userType === 'client' && styles.typeBtnActive]}
+                  onPress={() => { setUserType('client'); setSelectedUserId(null); }}
+                >
+                  <Text style={[styles.typeBtnText, userType === 'client' && styles.typeBtnTextActive]}>Client</Text>
+                </TouchableOpacity>
+              </View>
+
               <Text style={[styles.inputLabel, { color: themeColors.textSecondary }]}>
-                Choisir un collaborateur *
+                {userType === 'employee' ? 'Choisir un collaborateur' : 'Choisir un client'} *
               </Text>
 
               <View style={styles.usersGrid}>
-                {contacts.map((user: any) => (
+                {contacts[userType].map((user: any) => (
                   <TouchableOpacity
                     key={user.id}
                     style={[
@@ -175,7 +196,7 @@ export default function MessagesScreen() {
                     ]}
                     onPress={() => setSelectedUserId(user.id)}
                   >
-                    <Image source={{ uri: user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=FFCC00&color=181818` }} style={styles.userAvatarSmall} />
+                    <Image source={{ uri: user.avatar }} style={styles.userAvatarSmall} />
                     <Text style={[styles.selectableUserName, { color: themeColors.text }]} numberOfLines={1}>{user.name}</Text>
                     {selectedUserId === user.id && (
                       <View style={styles.checkBadge}>
@@ -185,6 +206,17 @@ export default function MessagesScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+
+              <Text style={[styles.inputLabel, { color: themeColors.textSecondary, marginTop: 20 }]}>Message</Text>
+              <TextInput
+                style={[styles.modalTextArea, { color: themeColors.text, borderColor: themeColors.border, backgroundColor: themeColors.background }]}
+                placeholder="Écrivez votre message..."
+                placeholderTextColor="#666"
+                multiline
+                numberOfLines={4}
+                value={initialMsg}
+                onChangeText={setInitialMsg}
+              />
             </ScrollView>
 
             <View style={styles.modalActions}>
@@ -195,9 +227,9 @@ export default function MessagesScreen() {
                 <Text style={[styles.modalCancelText, { color: themeColors.text }]}>Annuler</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalSubmitBtn, !selectedUserId && { opacity: 0.5 }]}
+                style={[styles.modalSubmitBtn, (!selectedUserId || !initialMsg.trim()) && { opacity: 0.5 }]}
                 onPress={handleStartConversation}
-                disabled={!selectedUserId}
+                disabled={!selectedUserId || !initialMsg.trim()}
               >
                 <Text style={styles.modalSubmitText}>Démarrer</Text>
               </TouchableOpacity>

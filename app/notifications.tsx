@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert } from 'react-native';
+import { StyleSheet, Text, View, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -44,53 +44,6 @@ export default function NotificationsScreen() {
     }
   };
 
-  const deleteNotification = (id: string) => {
-    Alert.alert(
-      'Supprimer la notification',
-      'Voulez-vous supprimer cette notification ?',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.delete(`/notifications/${id}`);
-              setNotifications(prev => prev.filter(n => n.id !== id));
-            } catch (err) {
-              Alert.alert('Erreur', 'Impossible de supprimer la notification.');
-            }
-          }
-        }
-      ]
-    );
-  };
-
-  const getTypeIcon = (type: string): any => {
-    if (!type) return 'notifications-outline';
-    if (type.includes('task') || type.includes('Task')) return 'list-outline';
-    if (type.includes('leave') || type.includes('Leave')) return 'calendar-outline';
-    if (type.includes('expense') || type.includes('Expense')) return 'receipt-outline';
-    if (type.includes('message') || type.includes('Message')) return 'chatbubble-outline';
-    if (type.includes('project') || type.includes('Project')) return 'folder-outline';
-    return 'notifications-outline';
-  };
-
-  const formatTime = (dateStr: string) => {
-    if (!dateStr) return 'Il y a un instant';
-    try {
-      const date = new Date(dateStr);
-      const diff = Date.now() - date.getTime();
-      const mins = Math.floor(diff / 60000);
-      if (mins < 1) return 'Il y a un instant';
-      if (mins < 60) return `Il y a ${mins} min`;
-      const hours = Math.floor(mins / 60);
-      if (hours < 24) return `Il y a ${hours}h`;
-      const days = Math.floor(hours / 24);
-      return `Il y a ${days}j`;
-    } catch { return 'Récemment'; }
-  };
-
   const renderNotification = ({ item }: { item: any }) => {
     const isUnread = !item.read_at;
     
@@ -101,27 +54,23 @@ export default function NotificationsScreen() {
           { backgroundColor: themeColors.cardBackground, borderColor: isUnread ? themeColors.accent : themeColors.border }
         ]}
         onPress={() => markAsRead(item.id)}
-        onLongPress={() => deleteNotification(item.id)}
       >
         <View style={[styles.iconContainer, { backgroundColor: isUnread ? themeColors.accent + '20' : themeColors.border + '20' }]}>
           <Ionicons 
-            name={getTypeIcon(item.type)} 
+            name={item.type?.includes('task') ? 'list' : 'notifications'} 
             size={20} 
             color={isUnread ? themeColors.accent : themeColors.textSecondary} 
           />
         </View>
         <View style={styles.notifContent}>
           <Text style={[styles.notifTitle, { color: themeColors.text, fontWeight: isUnread ? '800' : '500' }]}>
-            {item.data?.message || item.data?.title || item.message || 'Nouvelle notification'}
+            {item.data?.message || item.message || 'Nouvelle notification'}
           </Text>
           <Text style={[styles.notifTime, { color: themeColors.textSecondary }]}>
-            {formatTime(item.created_at)}
+            {item.created_at_human || 'Il y a un instant'}
           </Text>
         </View>
         {isUnread && <View style={[styles.unreadDot, { backgroundColor: themeColors.accent }]} />}
-        <TouchableOpacity onPress={() => deleteNotification(item.id)} style={styles.deleteBtn}>
-          <Ionicons name="trash-outline" size={16} color="#e74c3c" />
-        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -172,7 +121,6 @@ const styles = StyleSheet.create({
   notifTitle: { fontSize: 14, marginBottom: 4 },
   notifTime: { fontSize: 12, fontWeight: '500' },
   unreadDot: { width: 8, height: 8, borderRadius: 4, marginLeft: 10 },
-  deleteBtn: { padding: 8, marginLeft: 4 },
   emptyContainer: { alignItems: 'center', marginTop: 100 },
   emptyText: { marginTop: 15, fontSize: 16, fontWeight: '600' }
 });

@@ -94,7 +94,7 @@ export default function EtatsFinanciersScreen() {
     }
   };
 
-  const renderFinancialItem = ({ item }: { item: any }) => (
+  const renderFinancialItem = ({ item }: { item: typeof FINANCIAL_DATA[0] }) => (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}
     >
