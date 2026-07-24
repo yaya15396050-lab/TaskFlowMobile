@@ -1,25 +1,67 @@
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Switch } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import api from '@/services/api-service';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Alert, FlatList, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function CreateContractScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
 
+  const [clients, setClients] = useState<any[]>([]);
+  const [contractTypes, setContractTypes] = useState<any[]>([]);
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [showEndPicker, setShowEndPicker] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalType, setModalType] = useState<'client' | 'type'>('client');
+
   const [form, setForm] = useState({
-    contractNumber: '640',
-    client: '',
+    contractNumber: '',
+    client_id: '',
     subject: '',
     amount: '',
-    contractType: '',
-    startDate: '',
-    endDate: '',
+    contract_type_id: '',
+    startDate: new Date(),
+    endDate: new Date(),
     description: '',
   });
+
+  const openModal = (type: 'client' | 'type') => {
+    setModalType(type);
+    setModalVisible(true);
+  };
+
+  const selectItem = (id: string) => {
+    if (modalType === 'client') {
+      setForm({...form, client_id: id});
+    } else {
+      setForm({...form, contract_type_id: id});
+    }
+    setModalVisible(false);
+  };
+
+  const handleSave = async () => {
+    if (!form.client_id || !form.subject || !form.contract_type_id) {
+      Alert.alert('Erreur', 'Veuillez remplir les champs obligatoires.');
+      return;
+    }
+    try {
+      await api.post('/contracts', {
+        ...form,
+        start_date: form.startDate.toISOString().split('T')[0],
+        end_date: form.endDate.toISOString().split('T')[0],
+      });
+      Alert.alert('Succès', 'Contrat enregistré.');
+      router.back();
+    } catch (error) {
+      console.error('Erreur enregistrement:', error);
+      Alert.alert('Erreur', 'Impossible d\'enregistrer le contrat.');
+    }
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
@@ -37,41 +79,23 @@ export default function CreateContractScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Détails du contrat</Text>
 
-        {/* Contract Number + Client */}
-        <View style={styles.row}>
-          <View style={[styles.inputGroup, { flex: 0.35, marginRight: 10 }]}>
-            <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-              N° Contrat <Text style={styles.required}>*</Text>
+        {/* Client */}
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Client *</Text>
+          <TouchableOpacity 
+            style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
+            onPress={() => openModal('client')}
+          >
+            <Text style={[styles.selectText, { color: form.client_id ? themeColors.text : '#aaa' }]}>
+              {clients.find(c => c.id === form.client_id)?.name || 'Sélectionner un client'}
             </Text>
-            <View style={[styles.codeBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <Text style={[styles.codePrefix, { color: themeColors.textSecondary }]}>CONT#</Text>
-              <TextInput
-                style={[styles.codeInput, { color: themeColors.text }]}
-                value={form.contractNumber}
-                onChangeText={(t) => setForm({...form, contractNumber: t})}
-                keyboardType="numeric"
-              />
-            </View>
-          </View>
-
-          <View style={[styles.inputGroup, { flex: 0.65 }]}>
-            <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-              Client <Text style={styles.required}>*</Text>
-            </Text>
-            <TouchableOpacity style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <Text style={[styles.selectText, { color: form.client ? themeColors.text : '#aaa' }]}>
-                {form.client || 'Sélectionner'}
-              </Text>
-              <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
-            </TouchableOpacity>
-          </View>
+            <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
+          </TouchableOpacity>
         </View>
 
         {/* Subject */}
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-            Objet du contrat <Text style={styles.required}>*</Text>
-          </Text>
+          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Objet du contrat *</Text>
           <TextInput
             style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
             placeholder="Ex: Audit Fiscal Annuel"
@@ -85,16 +109,19 @@ export default function CreateContractScreen() {
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
             <Text style={[styles.label, { color: themeColors.textSecondary }]}>Type de contrat</Text>
-            <TouchableOpacity style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <Text style={[styles.selectText, { color: form.contractType ? themeColors.text : '#aaa' }]}>
-                {form.contractType || 'Sélectionner'}
+            <TouchableOpacity 
+              style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
+              onPress={() => openModal('type')}
+            >
+              <Text style={[styles.selectText, { color: form.contract_type_id ? themeColors.text : '#aaa' }]}>
+                {contractTypes.find(t => t.id === form.contract_type_id)?.name || 'Sélectionner'}
               </Text>
               <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           <View style={[styles.inputGroup, { flex: 1 }]}>
-            <Text style={[styles.label, { color: themeColors.textSecondary }]}>Valeur du contrat</Text>
+            <Text style={[styles.label, { color: themeColors.textSecondary }]}>Valeur</Text>
             <View style={[styles.amountBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
               <TextInput
                 style={[styles.amountInput, { color: themeColors.text }]}
@@ -112,30 +139,52 @@ export default function CreateContractScreen() {
         {/* Dates */}
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-            <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-              Date de début <Text style={styles.required}>*</Text>
-            </Text>
-            <TouchableOpacity style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <Text style={[styles.selectText, { color: '#ccc' }]}>Sélectionner</Text>
+            <Text style={[styles.label, { color: themeColors.textSecondary }]}>Date de début *</Text>
+            <TouchableOpacity style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]} onPress={() => setShowStartPicker(true)}>
+              <Text style={[styles.selectText, { color: themeColors.text }]}>{form.startDate.toLocaleDateString()}</Text>
               <Ionicons name="calendar-outline" size={20} color={themeColors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           <View style={[styles.inputGroup, { flex: 1 }]}>
             <Text style={[styles.label, { color: themeColors.textSecondary }]}>Date de fin</Text>
-            <TouchableOpacity style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <Text style={[styles.selectText, { color: '#ccc' }]}>Sélectionner</Text>
+            <TouchableOpacity style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]} onPress={() => setShowEndPicker(true)}>
+              <Text style={[styles.selectText, { color: themeColors.text }]}>{form.endDate.toLocaleDateString()}</Text>
               <Ionicons name="calendar-outline" size={20} color={themeColors.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>
 
+        {showStartPicker && (
+          <DateTimePicker
+            value={form.startDate}
+            mode="date"
+            display="default"
+            onChange={(event: DateTimePickerEvent, date?: Date) => {
+              setShowStartPicker(false);
+              if (date) setForm({...form, startDate: date});
+            }}
+          />
+        )}
+
+        {showEndPicker && (
+          <DateTimePicker
+            value={form.endDate}
+            mode="date"
+            display="default"
+            onChange={(event: DateTimePickerEvent, date?: Date) => {
+              setShowEndPicker(false);
+              if (date) setForm({...form, endDate: date});
+            }}
+          />
+        )}
+
         {/* Description */}
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Description / Notes</Text>
+          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Description</Text>
           <TextInput
             style={[styles.inputArea, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
-            placeholder="Détails supplémentaires du contrat..."
+            placeholder="Détails..."
             placeholderTextColor="#aaa"
             multiline
             numberOfLines={4}
@@ -144,10 +193,31 @@ export default function CreateContractScreen() {
           />
         </View>
 
-        <TouchableOpacity style={styles.submitBtn}>
+        <TouchableOpacity style={styles.submitBtn} onPress={handleSave}>
           <Text style={styles.submitBtnText}>Enregistrer le contrat</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Modal Selection */}
+      <Modal visible={modalVisible} animationType="slide" transparent={true}>
+        <View style={[styles.modalContainer, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
+          <View style={[styles.modalContent, { backgroundColor: themeColors.cardBackground }]}>
+            <Text style={styles.modalTitle}>{modalType === 'client' ? 'Sélectionner un client' : 'Sélectionner un type'}</Text>
+            <FlatList
+              data={modalType === 'client' ? clients : contractTypes}
+              keyExtractor={(item) => item.id.toString()}
+              renderItem={({ item }) => (
+                <TouchableOpacity style={styles.modalItem} onPress={() => selectItem(item.id)}>
+                  <Text style={{ color: themeColors.text }}>{item.name}</Text>
+                </TouchableOpacity>
+              )}
+            />
+            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
+              <Text style={{ color: themeColors.accent }}>Fermer</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -176,4 +246,9 @@ const styles = StyleSheet.create({
   inputArea: { height: 120, borderWidth: 1, borderRadius: 15, paddingHorizontal: 15, paddingTop: 15, fontSize: 15, fontWeight: '500', textAlignVertical: 'top' },
   submitBtn: { backgroundColor: '#3498db', height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', marginTop: 10, elevation: 3 },
   submitBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  modalContainer: { flex: 1, justifyContent: 'center', padding: 20 },
+  modalContent: { borderRadius: 20, padding: 20, maxHeight: '80%' },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 15 },
+  modalItem: { padding: 15, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  closeBtn: { marginTop: 15, alignItems: 'center' },
 });

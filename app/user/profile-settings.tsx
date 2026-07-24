@@ -2,11 +2,11 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState, useEffect } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
-type TabType = 'profile' | 'emergency' | 'documents';
+type TabType = 'profile' | 'emergency' | 'contracts';
 
 export default function ProfileSettingsScreen() {
   const router = useRouter();
@@ -193,15 +193,14 @@ export default function ProfileSettingsScreen() {
             </TouchableOpacity>
           </View>
         );
-      case 'documents':
+      case 'contracts':
         return (
           <View style={styles.emptyContent}>
-            <Ionicons name="document-attach-outline" size={60} color="#888" />
-            <Text style={[styles.emptyTitle, { color: themeColors.text }]}>Mes Documents</Text>
-            <Text style={styles.emptySubtitle}>Vos documents personnels apparaîtront ici.</Text>
-            <TouchableOpacity style={styles.addBtnSmall}>
-              <Ionicons name="cloud-upload-outline" size={20} color="#181818" />
-              <Text style={styles.addBtnSmallText}>Télécharger</Text>
+            <Ionicons name="document-text-outline" size={60} color="#888" />
+            <Text style={[styles.emptyTitle, { color: themeColors.text }]}>Mes Contrats</Text>
+            <Text style={styles.emptySubtitle}>Vos contrats apparaîtront ici.</Text>
+            <TouchableOpacity style={styles.addBtnSmall} onPress={() => router.push('/travail/contrats')}>
+              <Text style={styles.addBtnSmallText}>Voir les contrats</Text>
             </TouchableOpacity>
           </View>
         );
@@ -234,10 +233,10 @@ export default function ProfileSettingsScreen() {
               <Text style={[styles.tabLabel, activeTab === 'emergency' ? styles.activeTabLabel : { color: 'rgba(255,255,255,0.6)' }]}>Contacts</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setActiveTab('documents')}
-              style={[styles.tabItem, activeTab === 'documents' && styles.activeTab]}
+              onPress={() => setActiveTab('contracts')}
+              style={[styles.tabItem, activeTab === 'contracts' && styles.activeTab]}
             >
-              <Text style={[styles.tabLabel, activeTab === 'documents' ? styles.activeTabLabel : { color: 'rgba(255,255,255,0.6)' }]}>Documents</Text>
+              <Text style={[styles.tabLabel, activeTab === 'contracts' ? styles.activeTabLabel : { color: 'rgba(255,255,255,0.6)' }]}>Contrats</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

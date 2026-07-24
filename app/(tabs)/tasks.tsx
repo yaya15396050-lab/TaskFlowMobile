@@ -94,8 +94,8 @@ export default function TasksScreen() {
       </TouchableOpacity>
 
       <View style={styles.taskInfo}>
-        <Text style={[styles.taskTitle, { color: themeColors.text }]}>{item.name || 'Sans titre'}</Text>
-        <Text style={styles.projectName}>{item.type_request || 'Général'}</Text>
+        <Text style={[styles.taskTitle, { color: themeColors.text }]}>{item.heading || 'Sans titre'}</Text>
+        <Text style={styles.projectName}>{item.project_name || 'Général'}</Text>
 
         <View style={styles.taskMeta}>
           <View style={[styles.priorityBadge, { backgroundColor: getStatusColor(item.status) + '20' }]}>

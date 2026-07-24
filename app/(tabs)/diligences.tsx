@@ -1,10 +1,10 @@
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, FlatList, ActivityIndicator, RefreshControl, Modal, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 const STATUTES = ['Tous', 'En retard', 'En cours', 'terminée', 'en attente'];
 
@@ -24,7 +24,7 @@ export default function DiligencesScreen() {
   const fetchDiligences = async () => {
     try {
       const response = await api.get('/getAlldiligences');
-      setDiligences(response.data.data || response.data || []);
+      setDiligences(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Erreur diligences:', error);
     } finally {

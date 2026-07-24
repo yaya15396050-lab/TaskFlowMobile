@@ -1,10 +1,10 @@
-import { StyleSheet, Text, View, FlatList, TouchableOpacity, TextInput, ActivityIndicator, RefreshControl } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Ionicons } from '@expo/vector-icons';
-import { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function ContractsScreen() {
   const router = useRouter();
@@ -51,6 +51,7 @@ export default function ContractsScreen() {
   const renderContract = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={[styles.contractCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}
+      onPress={() => router.push(`/travail/contrats/${item.id}`)}
     >
       <View style={styles.cardHeader}>
         <View style={[styles.typeBadge, { backgroundColor: 'rgba(52, 152, 219, 0.1)' }]}>

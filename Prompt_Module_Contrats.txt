@@ -2,7 +2,7 @@ PROMPT — ANALYSE ET IMPLÉMENTATION DU MODULE CONTRATS
 
 Nous allons maintenant travailler sur le module Contrats.
 
-Avant toute modification, analyse le projet existant, le fichier implementation_plan.md et le backend Laravel (C:\laragon\www\CRM_old-main).
+Avant toute modification, analyse le projet existant, le fichier implementation_plan.md et le backend Laravel (https://tacheflux.dc-knowing.com/api).
 
 OBJECTIFS
 - Remplacer le module Documents par le module Contrats sans modifier le design.

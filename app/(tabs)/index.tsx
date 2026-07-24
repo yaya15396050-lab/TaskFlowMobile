@@ -1,12 +1,11 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import api from '@/services/api-service';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator, RefreshControl, Dimensions, FlatList } from 'react-native';
-import React, { useState, useEffect } from 'react';
-import api from '@/services/api-service';
 import * as SecureStore from 'expo-secure-store';
-import { ExpoImage } from 'expo-image';
+import React, { useEffect, useState } from 'react';
+import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -95,7 +94,7 @@ export default function HomeScreen() {
       <View style={styles.missionFooter}>
         <View style={styles.progressContainer}>
           <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: (item.progress || 50) + '%', backgroundColor: item.color || themeColors.accent }]} />
+            <View style={[styles.progressFill, { width: `${(item.progress || 50)}%`, backgroundColor: item.color || themeColors.accent }]} />
           </View>
           <Text style={[styles.progressText, { color: themeColors.textSecondary }]}>{item.progress || 50}%</Text>
         </View>
@@ -162,9 +161,9 @@ export default function HomeScreen() {
         {/* QUICK ACCESS GRID */}
         <Text style={[styles.sectionTitle, { color: themeColors.text, marginLeft: 20, marginBottom: 15 }]}>Accès Rapide</Text>
         <View style={styles.grid}>
-          <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/travail/documents')}>
+          <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/travail/contrats')}>
             <View style={[styles.gridIcon, { backgroundColor: '#E1F5FE' }]}><Ionicons name="document-attach" size={24} color="#03A9F4" /></View>
-            <Text style={[styles.gridLabel, { color: themeColors.text }]}>Documents</Text>
+            <Text style={[styles.gridLabel, { color: themeColors.text }]}>Contrats</Text>
           </TouchableOpacity>
           
           <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/finance/depenses')}>
@@ -177,7 +176,7 @@ export default function HomeScreen() {
             <Text style={[styles.gridLabel, { color: themeColors.text }]}>RH & Paie</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/customer-requests')}>
+          <TouchableOpacity style={[styles.gridItem, { backgroundColor: themeColors.cardBackground }]} onPress={() => router.push('/travail/tasks/create')}>
             <View style={[styles.gridIcon, { backgroundColor: '#F3E5F5' }]}><Ionicons name="megaphone" size={24} color="#9C27B0" /></View>
             <Text style={[styles.gridLabel, { color: themeColors.text }]}>Support</Text>
           </TouchableOpacity>
@@ -234,7 +233,7 @@ const styles = StyleSheet.create({
   progressText: { fontSize: 12, fontWeight: '800' },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 15, gap: 12, marginBottom: 30 },
-  gridItem: { width: (width - 42) / 2, padding: 20, borderRadius: 25, alignItems: 'center', gap: 10, elevation: 2 },
+  gridItem: { width: (Dimensions.get('window').width - 42) / 2, padding: 20, borderRadius: 25, alignItems: 'center', gap: 10, elevation: 2 },
   gridIcon: { width: 50, height: 50, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   gridLabel: { fontSize: 14, fontWeight: '700' },
 

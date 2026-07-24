@@ -2,9 +2,9 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View, Image } from 'react-native';
-import React, { useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const MENU_SECTIONS = [
   {
@@ -26,7 +26,7 @@ const MENU_SECTIONS = [
   {
     title: 'Travail',
     items: [
-      { id: 'documents', label: 'Documents & Fichiers', icon: 'document-attach-outline', color: '#3498db' },
+      { id: 'contracts', label: 'Contrats', icon: 'document-attach-outline', color: '#3498db' },
       { id: 'financial', label: 'États Financiers', icon: 'bar-chart-outline', color: '#27ae60' },
       { id: 'formation', label: 'Formation', icon: 'school-outline', color: '#e67e22' },
       { id: 'knowledge', label: 'Base de connaissances', icon: 'book-outline', color: '#9b59b6' },
@@ -96,8 +96,8 @@ export default function MenuScreen() {
       case 'leaves':
         router.push('/rh/permissions');
         break;
-      case 'documents':
-        router.push('/travail/documents');
+      case 'contracts':
+        router.push('/travail/contrats');
         break;
       case 'financial':
         router.push('/finance/etats-financiers');
