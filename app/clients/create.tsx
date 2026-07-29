@@ -3,8 +3,9 @@ import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import api from '@/services/api-service';
+import * as ImagePicker from 'expo-image-picker';
 
 // Options pour les sélections
 const FORME_JURIDIQUE = ['SARL', 'SA', 'SNC', 'EURL', 'SAS', 'ONG', 'AUTRE'];
@@ -14,6 +15,27 @@ const GENDERS = ['Masculin', 'Féminin'];
 const SALUTATIONS = ['M.', 'Mme', 'Mlle', 'Dr', 'Prof'];
 const PAYS = ['Côte d\'Ivoire', 'France', 'Sénégal', 'Mali', 'Burkina Faso', 'Bénin', 'Togo'];
 
+// ─────────────────────────────────────────────────────────
+// Composants extraits HORS du composant principal
+// (évite la recréation à chaque setState → clavier stable)
+// ─────────────────────────────────────────────────────────
+type FormSectionProps = { title: string; children: React.ReactNode; themeColors: any };
+const FormSection = ({ title, children, themeColors }: FormSectionProps) => (
+  <View style={styles.section}>
+    <Text style={[styles.sectionTitle, { color: themeColors.text }]}>{title}</Text>
+    <View style={styles.sectionDivider} />
+    {children}
+  </View>
+);
+
+type InputLabelProps = { label: string; required?: boolean; themeColors: any };
+const InputLabel = ({ label, required = false, themeColors }: InputLabelProps) => (
+  <Text style={[styles.label, { color: themeColors.textSecondary }]}>
+    {label} {required && <Text style={styles.required}>*</Text>}
+  </Text>
+);
+
+// ─────────────────────────────────────────────────────────
 export default function CreateClientScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
@@ -55,13 +77,38 @@ export default function CreateClientScreen() {
     note: ''
   });
 
+  const [profileImageUri, setProfileImageUri] = useState<string | null>(null);
+  const [logoImageUri, setLogoImageUri] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [activeSelect, setActiveSelect] = useState<null | { key: keyof typeof form, title: string, options: string[] }>(null);
   const [loading, setLoading] = useState(false);
 
-  const openSelect = (key: keyof typeof form, title: string, options: string[]) => {
+  const openSelect = useCallback((key: keyof typeof form, title: string, options: string[]) => {
     setActiveSelect({ key, title, options });
     setModalVisible(true);
+  }, []);
+
+  const pickImage = async (type: 'profile' | 'logo') => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission refusée', 'Veuillez autoriser l\'accès à la galerie dans les paramètres.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: type === 'profile' ? [1, 1] : [4, 3],
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      if (type === 'profile') {
+        setProfileImageUri(result.assets[0].uri);
+      } else {
+        setLogoImageUri(result.assets[0].uri);
+      }
+    }
   };
 
   const handleSave = async (type: 'save' | 'save_more') => {
@@ -73,36 +120,40 @@ export default function CreateClientScreen() {
     setLoading(true);
     try {
       const response = await api.post('/clients', form);
-      
+      const clientId = response.data?.id || response.data?.user?.id;
+
+      // Upload des images si sélectionnées
+      if (clientId && (profileImageUri || logoImageUri)) {
+        if (profileImageUri) {
+          const imgData = new FormData();
+          imgData.append('avatar', {
+            uri: profileImageUri,
+            name: 'profile.jpg',
+            type: 'image/jpeg',
+          } as any);
+          imgData.append('user_id', clientId.toString());
+          await api.post('/profile/avatar', imgData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+          });
+        }
+      }
+
       Alert.alert('Succès', 'Le client a été enregistré avec succès.');
-      
+
       if (type === 'save') {
-        router.push('/(tabs)/clients'); // Redirection vers la liste
+        router.push('/clients');
       } else {
-        // Reset form pour en ajouter un autre
         setForm({ ...form, companyName: '', leaderName: '', mobile: '', email: '', password: '' });
+        setProfileImageUri(null);
+        setLogoImageUri(null);
       }
     } catch (error: any) {
       console.error('Erreur creation client:', error.response?.data || error.message);
-      Alert.alert('Erreur', 'Impossible d\'enregistrer le client. Vérifiez votre connexion.');
+      Alert.alert('Erreur', error.response?.data?.message || 'Impossible d\'enregistrer le client. Vérifiez votre connexion.');
     } finally {
       setLoading(false);
     }
   };
-
-  const FormSection = ({ title, children }: { title: string, children: React.ReactNode }) => (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: themeColors.text }]}>{title}</Text>
-      <View style={styles.sectionDivider} />
-      {children}
-    </View>
-  );
-
-  const InputLabel = ({ label, required = false }: { label: string, required?: boolean }) => (
-    <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-      {label} {required && <Text style={styles.required}>*</Text>}
-    </Text>
-  );
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
@@ -119,14 +170,14 @@ export default function CreateClientScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+
         {/* SECTION 1: DÉTAILS DU COMPTE */}
-        <FormSection title="Détails du compte">
+        <FormSection title="Détails du compte" themeColors={themeColors}>
           <View style={styles.row}>
             <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-              <InputLabel label="Forme juridique" />
-              <TouchableOpacity 
+              <InputLabel label="Forme juridique" themeColors={themeColors} />
+              <TouchableOpacity
                 style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                 onPress={() => openSelect('legalForm', 'Forme Juridique', FORME_JURIDIQUE)}
               >
@@ -137,8 +188,8 @@ export default function CreateClientScreen() {
               </TouchableOpacity>
             </View>
             <View style={[styles.inputGroup, { flex: 1 }]}>
-               <InputLabel label="Catégorie" />
-               <TouchableOpacity 
+               <InputLabel label="Catégorie" themeColors={themeColors} />
+               <TouchableOpacity
                 style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                 onPress={() => openSelect('category', 'Catégorie de client', CATEGORIES)}
               >
@@ -151,27 +202,28 @@ export default function CreateClientScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <InputLabel label="E-mail" />
-            <TextInput 
+            <InputLabel label="E-mail" themeColors={themeColors} />
+            <TextInput
               style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
               placeholder="johndoe@example.com"
               placeholderTextColor="#888"
               keyboardType="email-address"
+              autoCapitalize="none"
               value={form.email}
-              onChangeText={(t) => setForm({...form, email: t})}
+              onChangeText={(t) => setForm(prev => ({ ...prev, email: t }))}
             />
           </View>
 
           <View style={styles.inputGroup}>
-            <InputLabel label="Mot de passe" />
+            <InputLabel label="Mot de passe" themeColors={themeColors} />
             <View style={[styles.inputContainer, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-                 <TextInput 
+                 <TextInput
                     style={[styles.flexInput, { color: themeColors.text }]}
                     placeholder="Au moins 8 caractères"
                     placeholderTextColor="#888"
                     secureTextEntry
                     value={form.password}
-                    onChangeText={(t) => setForm({...form, password: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, password: t }))}
                 />
                 <Ionicons name="eye-off-outline" size={20} color="#888" style={{ marginRight: 15 }} />
             </View>
@@ -182,9 +234,9 @@ export default function CreateClientScreen() {
                 <Text style={[styles.switchTitle, { color: themeColors.text }]}>Connexion autorisée ?</Text>
                 <Text style={styles.switchSub}>Permettre au client de se connecter à l'espace client</Text>
              </View>
-             <Switch 
+             <Switch
                 value={form.allowLogin}
-                onValueChange={(v) => setForm({...form, allowLogin: v})}
+                onValueChange={(v) => setForm(prev => ({ ...prev, allowLogin: v }))}
                 trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
                 thumbColor={form.allowLogin ? '#FFCC00' : '#f4f3f4'}
              />
@@ -195,9 +247,9 @@ export default function CreateClientScreen() {
                 <Text style={[styles.switchTitle, { color: themeColors.text }]}>Notifications par e-mail ?</Text>
                 <Text style={styles.switchSub}>Envoyer des notifications automatiques par mail</Text>
              </View>
-             <Switch 
+             <Switch
                 value={form.receiveNotifications}
-                onValueChange={(v) => setForm({...form, receiveNotifications: v})}
+                onValueChange={(v) => setForm(prev => ({ ...prev, receiveNotifications: v }))}
                 trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
                 thumbColor={form.receiveNotifications ? '#FFCC00' : '#f4f3f4'}
              />
@@ -205,65 +257,84 @@ export default function CreateClientScreen() {
         </FormSection>
 
         {/* SECTION 2: INFORMATIONS DE BASE */}
-        <FormSection title="Détails de l'entreprise">
+        <FormSection title="Détails de l'entreprise" themeColors={themeColors}>
           <View style={styles.inputGroup}>
-            <InputLabel label="Nom de l'entreprise" required />
-            <TextInput 
+            <InputLabel label="Nom de l'entreprise" required themeColors={themeColors} />
+            <TextInput
               style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
               placeholder="Ex: Acmé Corporation"
               placeholderTextColor="#888"
               value={form.companyName}
-              onChangeText={(t) => setForm({...form, companyName: t})}
+              onChangeText={(t) => setForm(prev => ({ ...prev, companyName: t }))}
             />
           </View>
 
           <View style={styles.row}>
             <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                <InputLabel label="Nom commercial" />
-                <TextInput 
+                <InputLabel label="Nom commercial" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="Nom commercial"
                     placeholderTextColor="#888"
                     value={form.tradeName}
-                    onChangeText={(t) => setForm({...form, tradeName: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, tradeName: t }))}
                 />
             </View>
             <View style={[styles.inputGroup, { flex: 1 }]}>
-                <InputLabel label="Sigle" />
-                <TextInput 
+                <InputLabel label="Sigle" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="Sigle"
                     placeholderTextColor="#888"
                     value={form.sigle}
-                    onChangeText={(t) => setForm({...form, sigle: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, sigle: t }))}
                 />
             </View>
           </View>
 
+          {/* Images */}
           <View style={styles.photoUploadRow}>
              <View style={styles.uploadBox}>
                 <Text style={styles.uploadLabel}>Image Profil</Text>
-                <TouchableOpacity style={[styles.photoFrame, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-                   <Ionicons name="camera-outline" size={30} color="#888" />
-                   <Text style={styles.photoHint}>Cliquez</Text>
+                <TouchableOpacity
+                  style={[styles.photoFrame, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
+                  onPress={() => pickImage('profile')}
+                >
+                  {profileImageUri ? (
+                    <Image source={{ uri: profileImageUri }} style={styles.uploadedImage} />
+                  ) : (
+                    <>
+                      <Ionicons name="camera-outline" size={30} color="#888" />
+                      <Text style={styles.photoHint}>Cliquez</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
              </View>
              <View style={styles.uploadBox}>
                 <Text style={styles.uploadLabel}>Logo Entreprise</Text>
-                <TouchableOpacity style={[styles.photoFrame, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-                   <Ionicons name="business-outline" size={30} color="#888" />
-                   <Text style={styles.photoHint}>Cliquez</Text>
+                <TouchableOpacity
+                  style={[styles.photoFrame, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
+                  onPress={() => pickImage('logo')}
+                >
+                  {logoImageUri ? (
+                    <Image source={{ uri: logoImageUri }} style={styles.uploadedImage} />
+                  ) : (
+                    <>
+                      <Ionicons name="business-outline" size={30} color="#888" />
+                      <Text style={styles.photoHint}>Cliquez</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
              </View>
           </View>
         </FormSection>
 
         {/* SECTION 3: DIRIGEANT */}
-        <FormSection title="Coordonnées du dirigeant">
+        <FormSection title="Coordonnées du dirigeant" themeColors={themeColors}>
            <View style={styles.row}>
              <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                <InputLabel label="Genre" />
-                <TouchableOpacity 
+                <InputLabel label="Genre" themeColors={themeColors} />
+                <TouchableOpacity
                     style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                     onPress={() => openSelect('gender', 'Sexe', GENDERS)}
                 >
@@ -272,8 +343,8 @@ export default function CreateClientScreen() {
                 </TouchableOpacity>
              </View>
              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <InputLabel label="Salutation" />
-                <TouchableOpacity 
+                <InputLabel label="Salutation" themeColors={themeColors} />
+                <TouchableOpacity
                     style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                     onPress={() => openSelect('salutation', 'Appellation', SALUTATIONS)}
                 >
@@ -284,47 +355,47 @@ export default function CreateClientScreen() {
            </View>
 
            <View style={styles.inputGroup}>
-             <InputLabel label="Nom du dirigeant" required />
-             <TextInput 
+             <InputLabel label="Nom du dirigeant" required themeColors={themeColors} />
+             <TextInput
                 style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                 placeholder="Nom complet"
                 placeholderTextColor="#888"
                 value={form.leaderName}
-                onChangeText={(t) => setForm({...form, leaderName: t})}
+                onChangeText={(t) => setForm(prev => ({ ...prev, leaderName: t }))}
              />
            </View>
 
            <View style={styles.row}>
              <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                <InputLabel label="Mobile" required />
-                <TextInput 
+                <InputLabel label="Mobile" required themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="0123456789"
                     placeholderTextColor="#888"
                     keyboardType="phone-pad"
                     value={form.mobile}
-                    onChangeText={(t) => setForm({...form, mobile: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, mobile: t }))}
                 />
              </View>
              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <InputLabel label="WhatsApp" />
-                <TextInput 
+                <InputLabel label="WhatsApp" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="WhatsApp"
                     placeholderTextColor="#888"
                     keyboardType="phone-pad"
                     value={form.whatsapp}
-                    onChangeText={(t) => setForm({...form, whatsapp: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, whatsapp: t }))}
                 />
              </View>
            </View>
         </FormSection>
 
         {/* SECTION 4: INFOS FISCALES & LÉGALES */}
-        <FormSection title="Détails fiscaux et légaux">
+        <FormSection title="Détails fiscaux et légaux" themeColors={themeColors}>
            <View style={styles.inputGroup}>
-             <InputLabel label="Régime fiscal" />
-             <TouchableOpacity 
+             <InputLabel label="Régime fiscal" themeColors={themeColors} />
+             <TouchableOpacity
                 style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                 onPress={() => openSelect('taxRegime', 'Régime Fiscal', REGIMES_FISCAUX)}
              >
@@ -337,71 +408,71 @@ export default function CreateClientScreen() {
 
            <View style={styles.row}>
               <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                <InputLabel label="Numéro RCCM" />
-                <TextInput 
+                <InputLabel label="Numéro RCCM" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="RCCM"
                     placeholderTextColor="#888"
                     value={form.rccm}
-                    onChangeText={(t) => setForm({...form, rccm: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, rccm: t }))}
                 />
               </View>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <InputLabel label="Compte Contribuable" />
-                <TextInput 
+                <InputLabel label="Compte Contribuable" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="N° CC"
                     placeholderTextColor="#888"
                     value={form.taxAccount}
-                    onChangeText={(t) => setForm({...form, taxAccount: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, taxAccount: t }))}
                 />
               </View>
            </View>
 
            <View style={styles.row}>
               <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                <InputLabel label="Numéro IDU" />
-                <TextInput 
+                <InputLabel label="Numéro IDU" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="IDU"
                     placeholderTextColor="#888"
                     value={form.idu}
-                    onChangeText={(t) => setForm({...form, idu: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, idu: t }))}
                 />
               </View>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <InputLabel label="Capital (XOF)" />
-                <TextInput 
+                <InputLabel label="Capital (XOF)" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="Montant du capital"
                     placeholderTextColor="#888"
                     keyboardType="numeric"
                     value={form.capital}
-                    onChangeText={(t) => setForm({...form, capital: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, capital: t }))}
                 />
               </View>
            </View>
 
            <View style={styles.inputGroup}>
-             <InputLabel label="Activités principales" />
-             <TextInput 
+             <InputLabel label="Activités principales" themeColors={themeColors} />
+             <TextInput
                 style={[styles.textArea, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                 placeholder="Décrivez les activités..."
                 placeholderTextColor="#888"
                 multiline
                 numberOfLines={3}
                 value={form.mainActivities}
-                onChangeText={(t) => setForm({...form, mainActivities: t})}
+                onChangeText={(t) => setForm(prev => ({ ...prev, mainActivities: t }))}
              />
            </View>
         </FormSection>
 
         {/* SECTION 5: LOCALISATION */}
-        <FormSection title="Localisation et Adresse">
+        <FormSection title="Localisation et Adresse" themeColors={themeColors}>
            <View style={styles.row}>
              <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                <InputLabel label="Pays" />
-                <TouchableOpacity 
+                <InputLabel label="Pays" themeColors={themeColors} />
+                <TouchableOpacity
                     style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                     onPress={() => openSelect('country', 'Pays', PAYS)}
                 >
@@ -410,55 +481,55 @@ export default function CreateClientScreen() {
                 </TouchableOpacity>
              </View>
              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <InputLabel label="Ville" />
-                <TextInput 
+                <InputLabel label="Ville" themeColors={themeColors} />
+                <TextInput
                     style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                     placeholder="Ex: Abidjan"
                     placeholderTextColor="#888"
                     value={form.city}
-                    onChangeText={(t) => setForm({...form, city: t})}
+                    onChangeText={(t) => setForm(prev => ({ ...prev, city: t }))}
                 />
              </View>
            </View>
 
            <View style={styles.inputGroup}>
-             <InputLabel label="Adresse (Localisation)" />
-             <TextInput 
+             <InputLabel label="Adresse (Localisation)" themeColors={themeColors} />
+             <TextInput
                 style={[styles.textArea, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                 placeholder="132 My Street, Kingston..."
                 placeholderTextColor="#888"
                 multiline
                 numberOfLines={2}
                 value={form.address}
-                onChangeText={(t) => setForm({...form, address: t})}
+                onChangeText={(t) => setForm(prev => ({ ...prev, address: t }))}
              />
            </View>
 
            <View style={styles.inputGroup}>
-             <InputLabel label="Adresse de livraison" />
-             <TextInput 
+             <InputLabel label="Adresse de livraison" themeColors={themeColors} />
+             <TextInput
                 style={[styles.textArea, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
                 placeholder="Même que localisation..."
                 placeholderTextColor="#888"
                 multiline
                 numberOfLines={2}
                 value={form.shippingAddress}
-                onChangeText={(t) => setForm({...form, shippingAddress: t})}
+                onChangeText={(t) => setForm(prev => ({ ...prev, shippingAddress: t }))}
              />
            </View>
         </FormSection>
 
         <View style={styles.footerActions}>
-           <TouchableOpacity 
-             style={[styles.submitBtn, { backgroundColor: '#FFCC00', opacity: loading ? 0.7 : 1 }]} 
+           <TouchableOpacity
+             style={[styles.submitBtn, { backgroundColor: '#FFCC00', opacity: loading ? 0.7 : 1 }]}
              onPress={() => handleSave('save')}
              disabled={loading}
            >
              {loading ? <ActivityIndicator color="#000" /> : <Text style={[styles.submitBtnText, { color: '#000' }]}>SAUVEGARDER</Text>}
            </TouchableOpacity>
 
-           <TouchableOpacity 
-            style={[styles.secondaryBtn, { borderColor: themeColors.border, opacity: loading ? 0.7 : 1 }]} 
+           <TouchableOpacity
+            style={[styles.secondaryBtn, { borderColor: themeColors.border, opacity: loading ? 0.7 : 1 }]}
             onPress={() => handleSave('save_more')}
             disabled={loading}
            >
@@ -482,14 +553,14 @@ export default function CreateClientScreen() {
                 <Ionicons name="close" size={24} color={themeColors.text} />
               </TouchableOpacity>
             </View>
-            <FlatList 
+            <FlatList
               data={activeSelect?.options}
               keyExtractor={(item) => item}
               renderItem={({ item }) => (
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.optionItem, { borderBottomColor: themeColors.border }]}
                   onPress={() => {
-                    if (activeSelect) setForm({...form, [activeSelect.key]: item});
+                    if (activeSelect) setForm(prev => ({ ...prev, [activeSelect.key]: item }));
                     setModalVisible(false);
                   }}
                 >
@@ -533,7 +604,8 @@ const styles = StyleSheet.create({
   photoUploadRow: { flexDirection: 'row', gap: 20, marginTop: 10 },
   uploadBox: { flex: 1 },
   uploadLabel: { fontSize: 12, fontWeight: '700', color: '#888', marginBottom: 10, textAlign: 'center' },
-  photoFrame: { height: 100, borderStyle: 'dashed', borderWidth: 2, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  photoFrame: { height: 100, borderStyle: 'dashed', borderWidth: 2, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 5, overflow: 'hidden' },
+  uploadedImage: { width: '100%', height: '100%', borderRadius: 20 },
   photoHint: { fontSize: 11, fontWeight: '800', color: '#888' },
   footerActions: { marginTop: 10, gap: 12 },
   submitBtn: { height: 65, borderRadius: 20, justifyContent: 'center', alignItems: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10 },
@@ -542,7 +614,6 @@ const styles = StyleSheet.create({
   secondaryBtnText: { fontSize: 14, fontWeight: '800' },
   cancelBtn: { height: 50, justifyContent: 'center', alignItems: 'center' },
   cancelBtnText: { color: '#888', fontSize: 14, fontWeight: '700' },
-  // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: 35, borderTopRightRadius: 35, padding: 30, maxHeight: '80%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 30 },

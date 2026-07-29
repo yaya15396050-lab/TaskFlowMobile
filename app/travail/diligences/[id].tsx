@@ -2,8 +2,9 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useState, useEffect } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator, Alert, Linking } from 'react-native';
+import api from '@/services/api-service';
 
 const TABS = ['Aperçu', 'Tâches', 'Factures', 'Fichiers', 'Activité'];
 
@@ -12,10 +13,57 @@ export default function DiligenceDetailScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
+  
   const [activeTab, setActiveTab] = useState('Aperçu');
+  const [diligence, setDiligence] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDiligenceDetails = async () => {
+      try {
+        const response = await api.get(`/projects/${id}`);
+        setDiligence(response.data);
+      } catch (error) {
+        console.error('Erreur chargement diligence:', error);
+        Alert.alert('Erreur', 'Impossible de récupérer les détails de la diligence.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDiligenceDetails();
+  }, [id]);
+
+  const handleWhatsApp = () => {
+    if (diligence?.client?.mobile) {
+      Linking.openURL(`whatsapp://send?phone=${diligence.client.mobile}`);
+    } else {
+      Alert.alert('Info', 'Aucun numéro WhatsApp associé.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { backgroundColor: themeColors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#FFCC00" />
+      </View>
+    );
+  }
+
+  if (!diligence) {
+    return (
+      <View style={[styles.container, { backgroundColor: themeColors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        <Ionicons name="alert-circle-outline" size={60} color={themeColors.textSecondary} />
+        <Text style={{ color: themeColors.textSecondary, marginTop: 12, fontSize: 16 }}>Diligence introuvable</Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, padding: 15, backgroundColor: '#FFCC00', borderRadius: 15 }}>
+          <Text style={{ fontWeight: '800' }}>Retour</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   const renderContent = () => {
     if (activeTab === 'Aperçu') {
+      const clientInitial = (diligence.client?.name || 'CL').substring(0, 2).toUpperCase();
       return (
         <>
           {/* Progress Card */}
@@ -24,13 +72,15 @@ export default function DiligenceDetailScreen() {
               <View>
                 <Text style={[styles.label, { color: themeColors.textSecondary }]}>Statut</Text>
                 <View style={styles.statusBadge}>
-                  <View style={[styles.statusDot, { backgroundColor: '#679C0D' }]} />
-                  <Text style={styles.statusText}>TERMINÉE</Text>
+                  <View style={[styles.statusDot, { backgroundColor: diligence.status === 'finished' || diligence.status === 'completed' ? '#679C0D' : '#3498db' }]} />
+                  <Text style={styles.statusText}>{(diligence.status || 'En cours').toUpperCase()}</Text>
                 </View>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[styles.label, { color: themeColors.textSecondary }]}>Progression</Text>
-                <Text style={[styles.progressVal, { color: themeColors.text }]}>0%</Text>
+                <Text style={[styles.progressVal, { color: themeColors.text }]}>
+                  {diligence.status === 'finished' || diligence.status === 'completed' ? '100%' : '50%'}
+                </Text>
               </View>
             </View>
 
@@ -39,14 +89,14 @@ export default function DiligenceDetailScreen() {
                 <Ionicons name="calendar-outline" size={16} color={themeColors.textSecondary} />
                 <View>
                   <Text style={styles.dateLabel}>Début</Text>
-                  <Text style={styles.dateText}>27/11/2024</Text>
+                  <Text style={styles.dateText}>{diligence.start_date || 'N/A'}</Text>
                 </View>
               </View>
               <View style={styles.dateBox}>
                 <Ionicons name="flag-outline" size={16} color="#e74c3c" />
                 <View>
                   <Text style={styles.dateLabel}>Limite</Text>
-                  <Text style={styles.dateText}>06/01/2025</Text>
+                  <Text style={styles.dateText}>{diligence.deadline || 'Aucune'}</Text>
                 </View>
               </View>
             </View>
@@ -59,68 +109,48 @@ export default function DiligenceDetailScreen() {
           <View style={[styles.clientCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
             <View style={styles.clientInfo}>
               <View style={styles.avatarLarge}>
-                <Text style={styles.avatarText}>MA</Text>
+                <Text style={styles.avatarText}>{clientInitial}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.clientName, { color: themeColors.text }]}>Miss assemien</Text>
-                <Text style={[styles.clientCompany, { color: themeColors.textSecondary }]}>SUBLIME START</Text>
-                <View style={styles.countryRow}>
-                  <Ionicons name="location-outline" size={12} color={themeColors.textSecondary} />
-                  <Text style={styles.countryText}>Côte d'Ivoire</Text>
-                </View>
+                <Text style={[styles.clientName, { color: themeColors.text }]}>{diligence.client?.name || 'N/A'}</Text>
+                <Text style={[styles.clientCompany, { color: themeColors.textSecondary }]}>{diligence.client?.company_name || 'Individuel'}</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.msgBtn}>
+            <TouchableOpacity style={styles.msgBtn} onPress={handleWhatsApp}>
               <Ionicons name="logo-whatsapp" size={18} color="#FFF" />
               <Text style={styles.msgBtnText}>Message WhatsApp</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Stats Grid */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Statistiques</Text>
-          </View>
-          <View style={styles.statsGrid}>
-            {[
-              { label: 'Budget', value: '0 FCFA', icon: 'wallet-outline' },
-              { label: 'Heures', value: '0.00', icon: 'time-outline' },
-              { label: 'Gains', value: '0 FCFA', icon: 'trending-up-outline' },
-              { label: 'Profit', value: '0 FCFA', icon: 'cash-outline' },
-            ].map((stat, i) => (
-              <View key={i} style={[styles.statCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
-                <View style={styles.statIconBg}>
-                  <Ionicons name={stat.icon as any} size={18} color="#FFCC00" />
-                </View>
-                <Text style={[styles.statValue, { color: themeColors.text }]}>{stat.value}</Text>
-                <Text style={styles.statLabel}>{stat.label}</Text>
+          {/* Members / Collaborateurs */}
+          {diligence.members && diligence.members.length > 0 && (
+            <>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Collaborateurs</Text>
               </View>
-            ))}
-          </View>
-        </>
-      );
-    }
+              <View style={[styles.clientCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
+                {diligence.members.map((m: any, idx: number) => (
+                  <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 6 }}>
+                    <Ionicons name="person-circle-outline" size={24} color="#FFCC00" />
+                    <Text style={{ color: themeColors.text, fontWeight: '600' }}>{m.name}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
 
-    if (activeTab === 'Tâches') {
-      return (
-        <View>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Tâches associées</Text>
-          </View>
-          {[1, 2, 3].map((i) => (
-            <View key={i} style={[styles.taskMiniCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
-              <TouchableOpacity style={styles.miniCheck}>
-                <Ionicons name="square-outline" size={20} color={themeColors.textSecondary} />
-              </TouchableOpacity>
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.taskMiniTitle, { color: themeColors.text }]}>Étape de vérification #{i}</Text>
-                <Text style={{ fontSize: 11, color: themeColors.textSecondary, marginTop: 2 }}>Responsable : Williams Guy</Text>
+          {/* Summary / Description */}
+          {diligence.project_summary && (
+            <>
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Description</Text>
               </View>
-              <View style={styles.priorityMiniBadge}>
-                <Text style={styles.priorityMiniText}>HAUTE</Text>
+              <View style={[styles.clientCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border, padding: 15 }]}>
+                <Text style={{ color: themeColors.text, lineHeight: 20 }}>{diligence.project_summary}</Text>
               </View>
-            </View>
-          ))}
-        </View>
+            </>
+          )}
+        </>
       );
     }
 
@@ -142,12 +172,9 @@ export default function DiligenceDetailScreen() {
           <Ionicons name="arrow-back" size={24} color="#FFCC00" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle} numberOfLines={1}>Congé de fin d'année DC-K</Text>
-          <Text style={styles.headerSub}>Diligences • ID: {id}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>{diligence.project_name}</Text>
+          <Text style={styles.headerSub}>{diligence.category_name || 'Diligences'} • ID: {id}</Text>
         </View>
-        <TouchableOpacity style={styles.pinBtn}>
-          <Ionicons name="pin-outline" size={20} color="#FFF" />
-        </TouchableOpacity>
       </View>
 
       {/* Tabs Menu */}
@@ -187,7 +214,6 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, justifyContent: 'center' },
   headerTitle: { color: '#FFF', fontSize: 18, fontWeight: '800' },
   headerSub: { color: 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: '600' },
-  pinBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', alignItems: 'center' },
   tabsWrapper: { backgroundColor: '#181818', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   tabsScroll: { paddingHorizontal: 20 },
   tabItem: { paddingVertical: 15, paddingHorizontal: 15, marginRight: 10, position: 'relative' },
@@ -214,20 +240,8 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 18, fontWeight: '900', color: '#000' },
   clientName: { fontSize: 17, fontWeight: '800' },
   clientCompany: { fontSize: 13, fontWeight: '600' },
-  countryRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  countryText: { fontSize: 12, color: '#888', fontWeight: '600' },
   msgBtn: { backgroundColor: '#25D366', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 15, gap: 8 },
   msgBtnText: { color: '#FFF', fontWeight: '800', fontSize: 14 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  statCard: { width: '47%', borderRadius: 20, padding: 16, borderWidth: 1 },
-  statIconBg: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,204,0,0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  statValue: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
-  statLabel: { fontSize: 11, color: '#888', fontWeight: '700', textTransform: 'uppercase' },
-  taskMiniCard: { flexDirection: 'row', alignItems: 'center', padding: 15, borderRadius: 16, borderWidth: 1, marginBottom: 12 },
-  miniCheck: { padding: 2 },
-  taskMiniTitle: { fontSize: 14, fontWeight: '700' },
-  priorityMiniBadge: { backgroundColor: '#fee2e2', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  priorityMiniText: { color: '#dc2626', fontSize: 9, fontWeight: '900' },
   emptyState: { alignItems: 'center', justifyContent: 'center', marginTop: 100, paddingHorizontal: 40 },
   emptyText: { textAlign: 'center', marginTop: 15, fontSize: 14, fontWeight: '600', opacity: 0.6 }
 });

@@ -1,62 +1,161 @@
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Switch, Modal, Alert } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Switch, Modal, Alert, ActivityIndicator, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from '@/services/api-service';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 
 const DEPARTMENTS = ['RH', 'FINANCE', 'AUDIT & COMPTABILITÉ', 'JURIDIQUE', 'CONSEIL'];
 const CATEGORIES = ['Audit Fiscal', 'Déclaration Sociale', 'Constitution Société', 'Conseil Juridique', 'Gestion Paie'];
-const CLIENTS = ['2N IMMOBILIER', '5 PAINS 2 POISSONS', 'A & I VENTURE', 'AFRICA MOOV', 'AIG SA'];
 
 export default function CreateDiligenceScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
 
+  const [clients, setClients] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
   const [form, setForm] = useState({
-    code: 'DLG#075',
+    code: 'DLG#' + Math.floor(100 + Math.random() * 900),
     name: '',
-    startDate: '',
-    deadline: '',
+    startDate: new Date(),
+    deadline: new Date(),
     withoutDeadline: false,
     department: '',
     category: '',
-    client: ''
+    client_id: ''
   });
 
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [showEndPicker, setShowEndPicker] = useState(false);
   const [modalType, setModalType] = useState<null | 'department' | 'category' | 'client'>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    const fetchClients = async () => {
+      try {
+        const response = await api.get('/clients');
+        setClients(response.data.data || response.data || []);
+      } catch (error) {
+        console.error('Erreur chargement clients:', error);
+        Alert.alert('Erreur', 'Impossible de charger la liste des clients.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchClients();
+  }, []);
+
+  const handleSubmit = async () => {
     if (!form.name || !form.department || (!form.deadline && !form.withoutDeadline)) {
       Alert.alert('Erreur', 'Veuillez remplir les champs obligatoires (*)');
       return;
     }
 
-    Alert.alert('Succès', 'Diligence enregistrée avec succès !', [
-      { text: 'OK', onPress: () => router.push('/(tabs)/diligences') }
-    ]);
+    setSubmitting(true);
+    try {
+      const selectedClient = clients.find(c => String(c.id) === form.client_id);
+      const reqText = `Diligence pour ${selectedClient ? selectedClient.name : 'Client inconnu'}.
+Département : ${form.department}.
+Catégorie : ${form.category || 'Général'}.
+Date de début : ${form.startDate.toLocaleDateString('fr-FR')}.
+Date limite : ${form.withoutDeadline ? 'Aucune' : form.deadline.toLocaleDateString('fr-FR')}.
+Code : ${form.code}`;
+
+      await api.post('/customer-requests/storeRequest', {
+        name: form.name,
+        type_request: 'diligence',
+        request_text: reqText,
+      });
+
+      Alert.alert('Succès', 'Diligence enregistrée sous forme de demande avec succès !', [
+        { text: 'OK', onPress: () => router.push('/(tabs)/diligences') }
+      ]);
+    } catch (error: any) {
+      console.error('Erreur création diligence:', error.response?.data || error.message);
+      Alert.alert('Erreur', 'Impossible de soumettre la demande de diligence.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const renderModalContent = () => {
-    let options: string[] = [];
-    let field: keyof typeof form = 'department';
-
-    if (modalType === 'department') { options = DEPARTMENTS; field = 'department'; }
-    if (modalType === 'category') { options = CATEGORIES; field = 'category'; }
-    if (modalType === 'client') { options = CLIENTS; field = 'client'; }
-
-    return options.map((opt, i) => (
-      <TouchableOpacity 
-        key={i} 
-        style={styles.optionItem} 
-        onPress={() => { setForm({...form, [field]: opt}); setModalType(null); }}
-      >
-        <Text style={[styles.optionText, { color: themeColors.text }]}>{opt}</Text>
-        {form[field] === opt && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
-      </TouchableOpacity>
-    ));
+    if (modalType === 'department') {
+      return DEPARTMENTS.map((opt, i) => (
+        <TouchableOpacity 
+          key={i} 
+          style={styles.optionItem} 
+          onPress={() => { setForm({ ...form, department: opt }); setModalType(null); }}
+        >
+          <Text style={[styles.optionText, { color: themeColors.text }]}>{opt}</Text>
+          {form.department === opt && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
+        </TouchableOpacity>
+      ));
+    }
+    if (modalType === 'category') {
+      return CATEGORIES.map((opt, i) => (
+        <TouchableOpacity 
+          key={i} 
+          style={styles.optionItem} 
+          onPress={() => { setForm({ ...form, category: opt }); setModalType(null); }}
+        >
+          <Text style={[styles.optionText, { color: themeColors.text }]}>{opt}</Text>
+          {form.category === opt && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
+        </TouchableOpacity>
+      ));
+    }
+    if (modalType === 'client') {
+      const filteredClients = clients.filter(c => (c.name || '').toLowerCase().includes(searchQuery.toLowerCase()));
+      return (
+        <View style={{ flex: 1 }}>
+          <TextInput
+            style={{
+              height: 45,
+              borderWidth: 1,
+              borderColor: themeColors.border,
+              borderRadius: 10,
+              paddingHorizontal: 15,
+              marginBottom: 15,
+              color: themeColors.text,
+              backgroundColor: themeColors.background,
+            }}
+            placeholder="Rechercher un client..."
+            placeholderTextColor="#888"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          <FlatList
+            data={filteredClients}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => (
+              <TouchableOpacity 
+                style={styles.optionItem} 
+                onPress={() => { setForm({ ...form, client_id: String(item.id) }); setModalType(null); }}
+              >
+                <Text style={[styles.optionText, { color: themeColors.text }]}>{item.name}</Text>
+                {form.client_id === String(item.id) && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      );
+    }
+    return null;
   };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { backgroundColor: themeColors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#FFCC00" />
+      </View>
+    );
+  }
+
+  const selectedClient = clients.find(c => String(c.id) === form.client_id);
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
@@ -114,37 +213,57 @@ export default function CreateDiligenceScreen() {
             <Text style={[styles.label, { color: themeColors.textSecondary }]}>
               Date de début <Text style={styles.required}>*</Text>
             </Text>
-            <View style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <TextInput 
-                style={[styles.selectText, { color: themeColors.text, flex: 1 }]}
-                placeholder="JJ/MM/AAAA"
-                placeholderTextColor="#666"
-                value={form.startDate}
-                onChangeText={(t) => setForm({...form, startDate: t})}
-              />
+            <TouchableOpacity 
+              style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
+              onPress={() => setShowStartPicker(true)}
+            >
+              <Text style={[styles.selectText, { color: themeColors.text }]}>
+                {form.startDate.toLocaleDateString('fr-FR')}
+              </Text>
               <Ionicons name="calendar-outline" size={18} color={themeColors.textSecondary} />
-            </View>
+            </TouchableOpacity>
           </View>
 
           <View style={[styles.inputGroup, { flex: 1 }]}>
             <Text style={[styles.label, { color: themeColors.textSecondary }]}>
               Date limite {!form.withoutDeadline && <Text style={styles.required}>*</Text>}
             </Text>
-            <View 
-                style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, opacity: form.withoutDeadline ? 0.5 : 1 }]}
+            <TouchableOpacity 
+              style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, opacity: form.withoutDeadline ? 0.5 : 1 }]}
+              onPress={() => !form.withoutDeadline && setShowEndPicker(true)}
+              disabled={form.withoutDeadline}
             >
-              <TextInput 
-                style={[styles.selectText, { color: themeColors.text, flex: 1 }]}
-                placeholder="JJ/MM/AAAA"
-                placeholderTextColor="#666"
-                value={form.deadline}
-                onChangeText={(t) => setForm({...form, deadline: t})}
-                disabled={form.withoutDeadline}
-              />
+              <Text style={[styles.selectText, { color: form.withoutDeadline ? '#888' : themeColors.text }]}>
+                {form.withoutDeadline ? 'N/A' : form.deadline.toLocaleDateString('fr-FR')}
+              </Text>
               <Ionicons name="calendar-outline" size={18} color={themeColors.textSecondary} />
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
+
+        {showStartPicker && (
+          <DateTimePicker
+            value={form.startDate}
+            mode="date"
+            display="default"
+            onChange={(event, date) => {
+              setShowStartPicker(false);
+              if (date) setForm(prev => ({ ...prev, startDate: date }));
+            }}
+          />
+        )}
+
+        {showEndPicker && (
+          <DateTimePicker
+            value={form.deadline}
+            mode="date"
+            display="default"
+            onChange={(event, date) => {
+              setShowEndPicker(false);
+              if (date) setForm(prev => ({ ...prev, deadline: date }));
+            }}
+          />
+        )}
 
         <View style={styles.switchRow}>
           <Switch 
@@ -175,17 +294,21 @@ export default function CreateDiligenceScreen() {
           <Text style={[styles.label, { color: themeColors.textSecondary }]}>Client</Text>
           <TouchableOpacity 
             style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
-            onPress={() => setModalType('client')}
+            onPress={() => { setSearchQuery(''); setModalType('client'); }}
           >
-            <Text style={[styles.selectText, { color: form.client ? themeColors.text : '#666' }]}>
-              {form.client || 'Sélectionner un client'}
+            <Text style={[styles.selectText, { color: form.client_id ? themeColors.text : '#666' }]}>
+              {selectedClient ? selectedClient.name : 'Sélectionner un client'}
             </Text>
             <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit}>
-          <Text style={styles.submitBtnText}>Enregistrer la diligence</Text>
+        <TouchableOpacity 
+          style={[styles.submitBtn, { opacity: submitting ? 0.7 : 1 }]} 
+          onPress={handleSubmit}
+          disabled={submitting}
+        >
+          {submitting ? <ActivityIndicator color="#000" /> : <Text style={styles.submitBtnText}>Enregistrer la diligence</Text>}
         </TouchableOpacity>
 
       </ScrollView>
@@ -227,12 +350,10 @@ const styles = StyleSheet.create({
   switchLabel: { marginLeft: 10, fontSize: 14, flex: 1, fontWeight: '500' },
   submitBtn: { backgroundColor: '#FFCC00', height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', marginTop: 10, elevation: 3 },
   submitBtnText: { color: '#000', fontSize: 16, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
-  // Modal Styles
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, paddingBottom: 40 },
+  modalContent: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, paddingBottom: 40, maxHeight: '80%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: 18, fontWeight: '800' },
   optionItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
   optionText: { fontSize: 16, fontWeight: '500' }
 });
-

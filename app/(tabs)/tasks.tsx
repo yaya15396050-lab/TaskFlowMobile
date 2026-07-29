@@ -84,7 +84,10 @@ export default function TasksScreen() {
   };
 
   const renderTaskItem = ({ item }: { item: any }) => (
-    <View style={[styles.taskCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}>
+    <TouchableOpacity 
+      style={[styles.taskCard, { backgroundColor: themeColors.cardBackground, borderColor: themeColors.border }]}
+      onPress={() => router.push(`/travail/tasks/${item.id}`)}
+    >
       <TouchableOpacity style={styles.checkCircle}>
         <Ionicons
           name={item.status === 'terminé' ? "checkbox" : "square-outline"}
@@ -107,14 +110,14 @@ export default function TasksScreen() {
           </View>
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: themeColors.text }]}>Tâches & Demandes</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setModalVisible(true)}>
+        <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/travail/tasks/create')}>
           <Ionicons name="add" size={24} color="#000" />
         </TouchableOpacity>
       </View>

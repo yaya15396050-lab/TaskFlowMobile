@@ -4,7 +4,7 @@ import api from '@/services/api-service';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Alert, FlatList, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function CreateContractScreen() {
@@ -18,6 +18,7 @@ export default function CreateContractScreen() {
   const [showEndPicker, setShowEndPicker] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'client' | 'type'>('client');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [form, setForm] = useState({
     contractNumber: '',
@@ -29,6 +30,22 @@ export default function CreateContractScreen() {
     endDate: new Date(),
     description: '',
   });
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const clientsRes = await api.get('/clients');
+        // clientsRes.data peut être un tableau ou un objet { data: [...] }
+        setClients(clientsRes.data.data || clientsRes.data);
+
+        const typesRes = await api.get('/contract-types');
+        setContractTypes(typesRes.data.data || typesRes.data);
+      } catch (error) {
+        console.error('Erreur chargement donnees contrat:', error);
+      }
+    };
+    loadData();
+  }, []);
 
   const openModal = (type: 'client' | 'type') => {
     setModalType(type);
@@ -87,7 +104,7 @@ export default function CreateContractScreen() {
             onPress={() => openModal('client')}
           >
             <Text style={[styles.selectText, { color: form.client_id ? themeColors.text : '#aaa' }]}>
-              {clients.find(c => c.id === form.client_id)?.name || 'Sélectionner un client'}
+              {clients.find(c => String(c.id) === String(form.client_id))?.name || 'Sélectionner un client'}
             </Text>
             <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
           </TouchableOpacity>
@@ -114,7 +131,7 @@ export default function CreateContractScreen() {
               onPress={() => openModal('type')}
             >
               <Text style={[styles.selectText, { color: form.contract_type_id ? themeColors.text : '#aaa' }]}>
-                {contractTypes.find(t => t.id === form.contract_type_id)?.name || 'Sélectionner'}
+                {contractTypes.find(t => String(t.id) === String(form.contract_type_id))?.name || 'Sélectionner'}
               </Text>
               <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
             </TouchableOpacity>
@@ -198,13 +215,38 @@ export default function CreateContractScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Modal Selection */}
+      {/* Modal Selection avec Recherche */}
       <Modal visible={modalVisible} animationType="slide" transparent={true}>
         <View style={[styles.modalContainer, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
           <View style={[styles.modalContent, { backgroundColor: themeColors.cardBackground }]}>
             <Text style={styles.modalTitle}>{modalType === 'client' ? 'Sélectionner un client' : 'Sélectionner un type'}</Text>
+            
+            {modalType === 'client' && (
+              <TextInput
+                style={{
+                  height: 45,
+                  borderWidth: 1,
+                  borderColor: themeColors.border,
+                  borderRadius: 10,
+                  paddingHorizontal: 15,
+                  marginBottom: 15,
+                  color: themeColors.text,
+                  backgroundColor: themeColors.background,
+                }}
+                placeholder="Rechercher un client..."
+                placeholderTextColor="#888"
+                onChangeText={(text) => {
+                  setSearchQuery(text);
+                }}
+              />
+            )}
+
             <FlatList
-              data={modalType === 'client' ? clients : contractTypes}
+              data={
+                modalType === 'client'
+                  ? clients.filter(c => (c.name || '').toLowerCase().includes((searchQuery || '').toLowerCase()))
+                  : contractTypes
+              }
               keyExtractor={(item) => item.id.toString()}
               renderItem={({ item }) => (
                 <TouchableOpacity style={styles.modalItem} onPress={() => selectItem(item.id)}>

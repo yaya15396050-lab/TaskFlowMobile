@@ -1,16 +1,16 @@
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Modal, FlatList, Alert } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Modal, FlatList, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from '@/services/api-service';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 
-const PRIORITIES = ['Basse', 'Normale', 'Haute', 'Critique'];
-const PROJECTS = ['Audit Fiscal 2023', 'Déclaration Sociale', 'Constitution de Société', 'AIG SA'];
-const COLLABORATORS = [
-  { name: 'William G.', initial: 'WG' },
-  { name: 'John Doe', initial: 'JD' },
-  { name: 'Marie L.', initial: 'ML' }
+const PRIORITIES = [
+  { label: 'Basse', value: 'low' },
+  { label: 'Normale', value: 'medium' },
+  { label: 'Haute', value: 'high' }
 ];
 
 export default function CreateTaskScreen() {
@@ -18,57 +18,142 @@ export default function CreateTaskScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
 
+  const [projects, setProjects] = useState<any[]>([]);
+  const [collaborators, setCollaborators] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
   const [form, setForm] = useState({
     title: '',
-    project: '',
-    deadline: '',
-    priority: 'Normale',
-    assignee: ''
+    description: '',
+    project_id: '',
+    due_date: new Date(),
+    priority: 'medium',
+    assignee_id: ''
   });
 
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [modalType, setModalType] = useState<null | 'project' | 'priority' | 'assignee'>(null);
 
-  const handleCreate = () => {
-    if (!form.title || !form.project) {
-       Alert.alert('Erreur', 'Veuillez remplir les champs obligatoires (*)');
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [projectsRes, collabsRes] = await Promise.all([
+          api.get('/getAlldiligences'),
+          api.get('/employees')
+        ]);
+        setProjects(projectsRes.data.data || projectsRes.data || []);
+        setCollaborators(collabsRes.data.data || collabsRes.data || []);
+      } catch (error) {
+        console.error('Erreur chargement donnees creation tache:', error);
+        Alert.alert('Erreur', 'Impossible de charger les options.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadData();
+  }, []);
+
+  const handleCreate = async () => {
+    if (!form.title) {
+       Alert.alert('Erreur', 'Veuillez remplir le sujet / titre.');
        return;
     }
 
-    Alert.alert('Succès', 'Tâche créée avec succès !', [
+    setSubmitting(true);
+    try {
+      const payload = {
+        heading: form.title,
+        description: form.description,
+        priority: form.priority,
+        due_date: form.due_date.toISOString().split('T')[0],
+        project_id: form.project_id ? Number(form.project_id) : null,
+        assignees: form.assignee_id ? [Number(form.assignee_id)] : []
+      };
+
+      await api.post('/tasks', payload);
+      Alert.alert('Succès', 'Tâche créée avec succès !', [
         { text: 'OK', onPress: () => router.back() }
-    ]);
+      ]);
+    } catch (error: any) {
+      console.error('Erreur creation tache:', error.response?.data || error.message);
+      Alert.alert('Erreur', 'Impossible de créer la tâche.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const renderModalContent = () => {
     if (modalType === 'project') {
-      return PROJECTS.map((p, i) => (
-        <TouchableOpacity key={i} style={styles.optionItem} onPress={() => { setForm({...form, project: p}); setModalType(null); }}>
-          <Text style={[styles.optionText, { color: themeColors.text }]}>{p}</Text>
-          {form.project === p && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
-        </TouchableOpacity>
-      ));
+      return (
+        <FlatList
+          data={projects}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <TouchableOpacity 
+              style={styles.optionItem} 
+              onPress={() => { setForm({ ...form, project_id: String(item.id) }); setModalType(null); }}
+            >
+              <Text style={[styles.optionText, { color: themeColors.text }]}>{item.project_name || item.name}</Text>
+              {form.project_id === String(item.id) && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
+            </TouchableOpacity>
+          )}
+        />
+      );
     }
     if (modalType === 'priority') {
-      return PRIORITIES.map((p, i) => (
-        <TouchableOpacity key={i} style={styles.optionItem} onPress={() => { setForm({...form, priority: p}); setModalType(null); }}>
-          <Text style={[styles.optionText, { color: themeColors.text }]}>{p}</Text>
-          {form.priority === p && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
-        </TouchableOpacity>
-      ));
+      return (
+        <FlatList
+          data={PRIORITIES}
+          keyExtractor={(item) => item.value}
+          renderItem={({ item }) => (
+            <TouchableOpacity 
+              style={styles.optionItem} 
+              onPress={() => { setForm({ ...form, priority: item.value }); setModalType(null); }}
+            >
+              <Text style={[styles.optionText, { color: themeColors.text }]}>{item.label}</Text>
+              {form.priority === item.value && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
+            </TouchableOpacity>
+          )}
+        />
+      );
     }
     if (modalType === 'assignee') {
-      return COLLABORATORS.map((c, i) => (
-        <TouchableOpacity key={i} style={styles.optionItem} onPress={() => { setForm({...form, assignee: c.name}); setModalType(null); }}>
-           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={styles.miniAvatar}><Text style={styles.miniAvatarText}>{c.initial}</Text></View>
-              <Text style={[styles.optionText, { color: themeColors.text }]}>{c.name}</Text>
-           </View>
-          {form.assignee === c.name && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
-        </TouchableOpacity>
-      ));
+      return (
+        <FlatList
+          data={collaborators}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => {
+            const initial = (item.name || '').substring(0, 2).toUpperCase();
+            return (
+              <TouchableOpacity 
+                style={styles.optionItem} 
+                onPress={() => { setForm({ ...form, assignee_id: String(item.id) }); setModalType(null); }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={styles.miniAvatar}><Text style={styles.miniAvatarText}>{initial}</Text></View>
+                  <Text style={[styles.optionText, { color: themeColors.text }]}>{item.name}</Text>
+                </View>
+                {form.assignee_id === String(item.id) && <Ionicons name="checkmark" size={20} color="#FFCC00" />}
+              </TouchableOpacity>
+            );
+          }}
+        />
+      );
     }
     return null;
   };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { backgroundColor: themeColors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#FFCC00" />
+      </View>
+    );
+  }
+
+  const selectedProject = projects.find(p => String(p.id) === form.project_id);
+  const selectedAssignee = collaborators.find(c => String(c.id) === form.assignee_id);
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
@@ -99,13 +184,13 @@ export default function CreateTaskScreen() {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Diligence / Projet <Text style={styles.required}>*</Text></Text>
+          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Diligence / Projet</Text>
           <TouchableOpacity 
             style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
             onPress={() => setModalType('project')}
           >
-            <Text style={[styles.selectText, { color: form.project ? themeColors.text : '#666' }]}>
-              {form.project || 'Sélectionner une diligence'}
+            <Text style={[styles.selectText, { color: form.project_id ? themeColors.text : '#666' }]}>
+              {selectedProject ? (selectedProject.project_name || selectedProject.name) : 'Sélectionner une diligence / projet'}
             </Text>
             <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
           </TouchableOpacity>
@@ -114,16 +199,15 @@ export default function CreateTaskScreen() {
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
             <Text style={[styles.label, { color: themeColors.textSecondary }]}>Échéance</Text>
-            <View style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}>
-              <TextInput 
-                style={[styles.selectText, { color: themeColors.text, flex: 1 }]}
-                placeholder="JJ/MM"
-                placeholderTextColor="#666"
-                value={form.deadline}
-                onChangeText={(t) => setForm({...form, deadline: t})}
-              />
+            <TouchableOpacity 
+              style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <Text style={[styles.selectText, { color: themeColors.text }]}>
+                {form.due_date.toLocaleDateString('fr-FR')}
+              </Text>
               <Ionicons name="calendar-outline" size={18} color={themeColors.textSecondary} />
-            </View>
+            </TouchableOpacity>
           </View>
 
           <View style={[styles.inputGroup, { flex: 1 }]}>
@@ -132,11 +216,25 @@ export default function CreateTaskScreen() {
                 style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
                 onPress={() => setModalType('priority')}
             >
-              <Text style={[styles.selectText, { color: themeColors.text }]}>{form.priority}</Text>
+              <Text style={[styles.selectText, { color: themeColors.text }]}>
+                {PRIORITIES.find(p => p.value === form.priority)?.label || 'Normale'}
+              </Text>
               <Ionicons name="chevron-down" size={20} color={themeColors.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>
+
+        {showDatePicker && (
+          <DateTimePicker
+            value={form.due_date}
+            mode="date"
+            display="default"
+            onChange={(event, date) => {
+              setShowDatePicker(false);
+              if (date) setForm(prev => ({ ...prev, due_date: date }));
+            }}
+          />
+        )}
 
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: themeColors.textSecondary }]}>Assigner à</Text>
@@ -144,15 +242,32 @@ export default function CreateTaskScreen() {
             style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
             onPress={() => setModalType('assignee')}
           >
-            <Text style={[styles.selectText, { color: form.assignee ? themeColors.text : '#666' }]}>
-              {form.assignee || 'Choisir un collaborateur'}
+            <Text style={[styles.selectText, { color: form.assignee_id ? themeColors.text : '#666' }]}>
+              {selectedAssignee ? selectedAssignee.name : 'Choisir un collaborateur'}
             </Text>
             <Ionicons name="people-outline" size={20} color={themeColors.textSecondary} />
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.submitBtn} onPress={handleCreate}>
-          <Text style={styles.submitBtnText}>Créer la tâche</Text>
+        <View style={styles.inputGroup}>
+          <Text style={[styles.label, { color: themeColors.textSecondary }]}>Description / Notes</Text>
+          <TextInput 
+            style={[styles.input, { height: 100, textAlignVertical: 'top', borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
+            placeholder="Détails supplémentaires..."
+            placeholderTextColor="#666"
+            multiline
+            numberOfLines={4}
+            value={form.description}
+            onChangeText={(t) => setForm({...form, description: t})}
+          />
+        </View>
+
+        <TouchableOpacity 
+          style={[styles.submitBtn, submitting && { opacity: 0.7 }]} 
+          onPress={handleCreate}
+          disabled={submitting}
+        >
+          {submitting ? <ActivityIndicator color="#000" /> : <Text style={styles.submitBtnText}>Créer la tâche</Text>}
         </TouchableOpacity>
 
       </ScrollView>
@@ -192,9 +307,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start' },
   submitBtn: { backgroundColor: '#FFCC00', height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', marginTop: 10, elevation: 3 },
   submitBtnText: { color: '#000', fontSize: 16, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
-  // Modal Styles
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, paddingBottom: 40 },
+  modalContent: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, paddingBottom: 40, maxHeight: '80%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: 18, fontWeight: '800' },
   optionItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
@@ -202,4 +316,3 @@ const styles = StyleSheet.create({
   miniAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center' },
   miniAvatarText: { fontSize: 10, fontWeight: '800', color: '#666' }
 });
-

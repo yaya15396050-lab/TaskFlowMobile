@@ -5,6 +5,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import * as Sharing from 'expo-sharing';
+import { cacheDirectory, writeAsStringAsync, EncodingType } from 'expo-file-system/legacy';
 
 const TABS = ['Infos', 'Historique', 'Fichiers'];
 
@@ -16,6 +18,7 @@ export default function ContractDetailScreen() {
   const [activeTab, setActiveTab] = useState('Infos');
   const [loading, setLoading] = useState(true);
   const [contract, setContract] = useState<any>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const fetchContractDetails = async () => {
     try {
@@ -55,6 +58,42 @@ export default function ContractDetailScreen() {
     Linking.openURL(fileUrl).catch(() => {
       Alert.alert('Erreur', 'Impossible d\'ouvrir le fichier.');
     });
+  };
+
+  /**
+   * Télécharge le contrat en PDF depuis l'API Laravel (même rendu que le backend web).
+   * L'API retourne le PDF encodé en base64 ; on l'écrit dans le cache local
+   * puis on ouvre la boîte de partage/affichage native.
+   */
+  const handleDownloadPdf = async () => {
+    setDownloading(true);
+    try {
+      const response = await api.get(`/contracts/${id}/download`);
+      const { filename, data: base64 } = response.data;
+
+      // Écriture du PDF dans le répertoire de cache de l'app
+      const fileUri = cacheDirectory + (filename || `contrat-${id}.pdf`);
+      await writeAsStringAsync(fileUri, base64, {
+        encoding: EncodingType.Base64,
+      });
+
+      // Vérification que le partage est disponible sur l'appareil
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'application/pdf',
+          dialogTitle: 'Ouvrir / Partager le contrat PDF',
+          UTI: 'com.adobe.pdf',
+        });
+      } else {
+        Alert.alert('Info', `Fichier sauvegardé ici : ${fileUri}`);
+      }
+    } catch (error: any) {
+      console.error('Erreur téléchargement PDF:', error.response?.data || error.message);
+      Alert.alert('Erreur', 'Impossible de télécharger le PDF. Vérifiez votre connexion.');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const renderContent = () => {
@@ -256,6 +295,47 @@ export default function ContractDetailScreen() {
     return null;
   };
 
+  const handleActionsMenu = () => {
+    Alert.alert(
+      'Actions du Contrat',
+      'Choisissez une action à effectuer.',
+      [
+        {
+          text: 'Télécharger le contrat (PDF)',
+          onPress: handleDownloadPdf,
+        },
+        {
+          text: 'Supprimer le contrat',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Confirmation',
+              'Voulez-vous vraiment supprimer ce contrat ? Cette action est irréversible.',
+              [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                  text: 'Supprimer',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      await api.delete(`/contracts/${id}`);
+                      Alert.alert('Succès', 'Contrat supprimé avec succès.');
+                      router.back();
+                    } catch (error) {
+                      console.error('Erreur suppression:', error);
+                      Alert.alert('Erreur', 'Impossible de supprimer le contrat.');
+                    }
+                  }
+                }
+              ]
+            );
+          }
+        },
+        { text: 'Annuler', style: 'cancel' }
+      ]
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Mini Header / Back */}
@@ -266,7 +346,11 @@ export default function ContractDetailScreen() {
         <Text style={styles.topNavTitle} numberOfLines={1}>
           {contract ? `Contrat CONT#${contract.contract_number}` : 'Détails du Contrat'}
         </Text>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity onPress={handleActionsMenu} style={{ width: 40, alignItems: 'flex-end', justifyContent: 'center' }}>
+          {downloading
+            ? <ActivityIndicator size="small" color="#FFCC00" />
+            : <Ionicons name="ellipsis-vertical" size={24} color="#FFCC00" />}
+        </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 50 }}>
