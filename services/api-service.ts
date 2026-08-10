@@ -54,9 +54,9 @@ const handleAuthFailure = async () => {
 api.interceptors.request.use(async (config) => {
     const token = await SecureStore.getItemAsync('user_token');
     if (token && !config.url?.includes('/login')) {
-        config.params = { ...config.params, token: token };
+        // Envoyer uniquement via le header Authorization (ne pas exposer le token dans l'URL)
         config.headers.Authorization = `Bearer ${token}`;
-        console.log(`🚀 [API CALL] ${config.baseURL}${config.url}?token=...`);
+        console.log(`🚀 [API CALL] ${config.baseURL}${config.url}`);
     } else if (config.url?.includes('/login')) {
         console.log(`🚀 [API CALL] ${config.baseURL}${config.url} (POST Login)`);
     } else {
@@ -72,6 +72,19 @@ api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const status = error.response?.status;
+        const data = error.response?.data;
+
+        // Interception des réponses HTML (Ex: 503 Service Unavailable, erreur Cloudflare/Apache)
+        if (typeof data === 'string' && data.toLowerCase().includes('<html')) {
+            const customMessage = status === 503 
+                ? 'Le serveur est temporairement indisponible (maintenance ou capacité maximale atteinte). Veuillez réessayer plus tard.'
+                : 'Le serveur a renvoyé une erreur système inattendue.';
+            
+            error.message = customMessage;
+            // On remplace la data brute HTML par un objet JSON propre pour empêcher le plantage/dump console
+            error.response.data = { message: customMessage, isHtmlError: true, originalStatus: status };
+            return Promise.reject(error);
+        }
 
         // Cas 1 : 401 classique (Unauthorized)
         if (status === 401) {

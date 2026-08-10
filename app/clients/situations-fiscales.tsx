@@ -21,11 +21,8 @@ export default function SituationsFiscalesScreen() {
 
   const fetchFiscalData = async () => {
     try {
-      const userData = await SecureStore.getItemAsync('user_data');
-      const user = userData ? JSON.parse(userData) : null;
-      const userId = user?.id || '531'; // Fallback sur votre ID si besoin
-      
-      const response = await api.get(`/dashboard/situationsFiscal/${userId}`);
+      // Utilise le nouvel endpoint qui retourne TOUTES les situations fiscales (pour employés/admin)
+      const response = await api.get('/situations-fiscal/all');
       setFiscalData(response.data.data || response.data || []);
     } catch (error) {
       console.error('Erreur fiscal:', error);

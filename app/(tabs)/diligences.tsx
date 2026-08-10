@@ -25,8 +25,15 @@ export default function DiligencesScreen() {
     try {
       const response = await api.get('/getAlldiligences');
       setDiligences(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
-      console.error('Erreur diligences:', error);
+    } catch (error: any) {
+      const status = error?.response?.status;
+      if (status === 401) {
+        // Le token est expiré ou absent — l'intercepteur api-service redirige déjà vers /login
+        console.warn('⚠️ [Diligences] 401 — Session expirée, redirection vers login.');
+      } else {
+        console.error('Erreur diligences:', error?.response?.data || error?.message);
+        Alert.alert('Erreur', 'Impossible de charger les diligences. Vérifiez votre connexion.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);

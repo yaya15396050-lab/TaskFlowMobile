@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect, useCallback } from 'react';
 import api from '@/services/api-service';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
 
 const GENDERS = [
   { value: 'male', label: 'Masculin' },
@@ -138,7 +139,8 @@ export default function CreateEmployeeScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+    <ProtectedRoute permission="add_employees" redirectTo="/(tabs)">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: '#181818' }]}>
         <View style={styles.headerTop}>
@@ -358,6 +360,7 @@ export default function CreateEmployeeScreen() {
         </View>
       </Modal>
     </View>
+    </ProtectedRoute>
   );
 }
 

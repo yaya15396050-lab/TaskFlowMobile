@@ -5,6 +5,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function LeavesScreen() {
   const router = useRouter();
@@ -72,8 +74,11 @@ export default function LeavesScreen() {
   };
 
 
+  const { can, isAdmin } = usePermissions();
+
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+    <ProtectedRoute permission="view_leave">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Header Profile */}
       <View style={[styles.header, { backgroundColor: '#181818' }]}>
          <View style={styles.headerTop}>
@@ -132,10 +137,13 @@ export default function LeavesScreen() {
 
 
       {/* Floating Action Button */}
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/rh/permissions/create')}>
-        <Ionicons name="add" size={30} color="#000" />
-      </TouchableOpacity>
+      {(isAdmin() || can('add_leave')) && (
+        <TouchableOpacity style={styles.fab} onPress={() => router.push('/rh/permissions/create')}>
+          <Ionicons name="add" size={30} color="#000" />
+        </TouchableOpacity>
+      )}
     </View>
+    </ProtectedRoute>
   );
 }
 

@@ -5,6 +5,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '@/services/api-service';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
 
 export default function AttendanceScreen() {
   const router = useRouter();
@@ -61,7 +62,8 @@ export default function AttendanceScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+    <ProtectedRoute permission="view_attendance">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Header avec horloge */}
       <View style={[styles.header, { backgroundColor: '#181818' }]}>
         <View style={styles.headerTop}>
@@ -154,7 +156,8 @@ export default function AttendanceScreen() {
           )}
         </View>
       </ScrollView>
-    </View>
+      </View>
+    </ProtectedRoute>
   );
 }
 

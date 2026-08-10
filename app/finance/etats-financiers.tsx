@@ -5,11 +5,14 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function EtatsFinanciersScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const themeColors = Colors[colorScheme];
+  const { can, isAdmin } = usePermissions();
   
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -224,56 +227,58 @@ export default function EtatsFinanciersScreen() {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: '#181818' }]}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={24} color="#FFCC00" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>États Financiers</Text>
-          <TouchableOpacity>
-            <Ionicons name="download-outline" size={24} color="#FFCC00" />
-          </TouchableOpacity>
+    <ProtectedRoute permission="view_finance_dashboard">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+        {/* Header */}
+        <View style={[styles.header, { backgroundColor: '#181818' }]}>
+          <View style={styles.headerTop}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+              <Ionicons name="arrow-back" size={24} color="#FFCC00" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>États Financiers</Text>
+            <TouchableOpacity>
+              <Ionicons name="download-outline" size={24} color="#FFCC00" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Search */}
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={20} color="#888" />
+            <TextInput
+              placeholder="Rechercher une diligence ou un client..."
+              placeholderTextColor="#888"
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
         </View>
 
-        {/* Search */}
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color="#888" />
-          <TextInput
-            placeholder="Rechercher une diligence ou un client..."
-            placeholderTextColor="#888"
-            style={styles.searchInput}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
+        <FlatList
+          data={filteredData}
+          renderItem={renderFinancialItem}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={<ListHeader />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFCC00" />
+          }
+          ListEmptyComponent={
+            loading ? (
+              <ActivityIndicator size="large" color="#FFCC00" style={{ marginTop: 50 }} />
+            ) : (
+              <View style={styles.emptyState}>
+                <Ionicons name="bar-chart-outline" size={60} color={themeColors.textSecondary} />
+                <Text style={{ color: themeColors.textSecondary, marginTop: 10, fontSize: 14, fontWeight: '600' }}>
+                  Aucun état financier trouvé
+                </Text>
+              </View>
+            )
+          }
+        />
       </View>
-
-      <FlatList
-        data={filteredData}
-        renderItem={renderFinancialItem}
-        keyExtractor={item => item.id}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={<ListHeader />}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFCC00" />
-        }
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator size="large" color="#FFCC00" style={{ marginTop: 50 }} />
-          ) : (
-            <View style={styles.emptyState}>
-              <Ionicons name="bar-chart-outline" size={60} color={themeColors.textSecondary} />
-              <Text style={{ color: themeColors.textSecondary, marginTop: 10, fontSize: 14, fontWeight: '600' }}>
-                Aucun état financier trouvé
-              </Text>
-            </View>
-          )
-        }
-      />
-    </View>
+    </ProtectedRoute>
   );
 }
 

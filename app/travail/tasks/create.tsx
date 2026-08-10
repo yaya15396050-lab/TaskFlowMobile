@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Modal, FlatList, Alert, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Modal, FlatList, Alert, ActivityIndicator, Switch } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -29,7 +29,10 @@ export default function CreateTaskScreen() {
     project_id: '',
     due_date: new Date(),
     priority: 'medium',
-    assignee_id: ''
+    assignee_id: '',
+    send_email: true,
+    send_sms: false,
+    send_whatsapp: false
   });
 
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -68,7 +71,10 @@ export default function CreateTaskScreen() {
         priority: form.priority,
         due_date: form.due_date.toISOString().split('T')[0],
         project_id: form.project_id ? Number(form.project_id) : null,
-        assignees: form.assignee_id ? [Number(form.assignee_id)] : []
+        assignees: form.assignee_id ? [Number(form.assignee_id)] : [],
+        send_email: form.send_email ? 1 : 0,
+        send_sms: form.send_sms ? 1 : 0,
+        send_whatsapp: form.send_whatsapp ? 1 : 0
       };
 
       await api.post('/tasks', payload);
@@ -172,7 +178,7 @@ export default function CreateTaskScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-            Titre de la tâche <Text style={styles.required}>*</Text>
+            Titre de la tâche *
           </Text>
           <TextInput 
             style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
@@ -249,6 +255,39 @@ export default function CreateTaskScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Notifications */}
+        <Text style={[styles.sectionSubtitle, { color: themeColors.text, marginTop: 10, marginBottom: 15 }]}>Canaux de Notification</Text>
+        
+        <View style={styles.switchRow}>
+          <Switch 
+            value={form.send_email}
+            onValueChange={(v) => setForm({...form, send_email: v})}
+            trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
+            thumbColor={form.send_email ? '#FFCC00' : '#f4f3f4'}
+          />
+          <Text style={[styles.switchLabel, { color: themeColors.textSecondary }]}>Notifier par E-mail (actif)</Text>
+        </View>
+
+        <View style={styles.switchRow}>
+          <Switch 
+            value={form.send_sms}
+            onValueChange={(v) => setForm({...form, send_sms: v})}
+            trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
+            thumbColor={form.send_sms ? '#FFCC00' : '#f4f3f4'}
+          />
+          <Text style={[styles.switchLabel, { color: themeColors.textSecondary }]}>Notifier par SMS (non configuré)</Text>
+        </View>
+
+        <View style={styles.switchRow}>
+          <Switch 
+            value={form.send_whatsapp}
+            onValueChange={(v) => setForm({...form, send_whatsapp: v})}
+            trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
+            thumbColor={form.send_whatsapp ? '#FFCC00' : '#f4f3f4'}
+          />
+          <Text style={[styles.switchLabel, { color: themeColors.textSecondary }]}>Notifier par WhatsApp (non configuré)</Text>
+        </View>
+
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: themeColors.textSecondary }]}>Description / Notes</Text>
           <TextInput 
@@ -298,6 +337,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#FFF', fontSize: 18, fontWeight: '800' },
   content: { padding: 24, paddingBottom: 100 },
   sectionTitle: { fontSize: 20, fontWeight: '800', marginBottom: 20 },
+  sectionSubtitle: { fontSize: 15, fontWeight: '700' },
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 12, fontWeight: '700', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   required: { color: '#e74c3c' },
@@ -305,6 +345,8 @@ const styles = StyleSheet.create({
   selectBox: { height: 55, borderWidth: 1, borderRadius: 15, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   selectText: { fontSize: 15, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 15, gap: 10 },
+  switchLabel: { fontSize: 14, fontWeight: '500' },
   submitBtn: { backgroundColor: '#FFCC00', height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', marginTop: 10, elevation: 3 },
   submitBtnText: { color: '#000', fontSize: 16, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

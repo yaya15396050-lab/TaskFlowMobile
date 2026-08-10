@@ -5,6 +5,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { usePermissions } from '@/hooks/use-permissions';
 
 const TABS = ['Infos', 'Diligences', 'Factures'];
 
@@ -16,6 +18,7 @@ export default function ClientDetailScreen() {
   const [activeTab, setActiveTab] = useState('Infos');
   const [loading, setLoading] = useState(true);
   const [clientData, setClientData] = useState<any>(null);
+  const { can, isAdmin } = usePermissions();
 
   useEffect(() => {
     const fetchClientDetails = async () => {
@@ -100,60 +103,66 @@ export default function ClientDetailScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-      {/* Mini Header / Back */}
-      <View style={styles.topNav}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="#FFCC00" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.editBtn}>
-          <Ionicons name="create-outline" size={22} color="#FFCC00" />
-        </TouchableOpacity>
+    <ProtectedRoute permission="view_clients">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+        {/* Top Navigation */}
+        <View style={styles.topNav}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color="#FFCC00" />
+          </TouchableOpacity>
+          {(isAdmin() || can('edit_clients')) ? (
+            <TouchableOpacity style={styles.editBtn} onPress={() => router.push(`/clients/edit?id=${id}` as any)}>
+              <Ionicons name="create-outline" size={22} color="#FFCC00" />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.editBtn} />
+          )}
+        </View>
+
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {/* Profile Card Header */}
+          <View style={[styles.profileHeader, { backgroundColor: '#181818' }]}>
+            <View style={styles.avatarLarge}>
+              {clientData?.avatar ? (
+                <Image source={{ uri: clientData.avatar }} style={{ width: 90, height: 90, borderRadius: 30 }} />
+              ) : (
+                <Text style={styles.avatarText}>{clientData?.name?.substring(0, 2).toUpperCase() || '??'}</Text>
+              )}
+            </View>
+            <Text style={styles.clientName}>{clientData?.name || 'Chargement...'}</Text>
+            <Text style={styles.clientIndustry}>{clientData?.company_name} • {clientData?.country}</Text>
+
+            {/* Quick Actions */}
+            <View style={styles.quickActions}>
+              <TouchableOpacity onPress={() => handleAction('tel')} style={styles.actionBtn}>
+                <Ionicons name="call" size={20} color="#000" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => handleAction('whatsapp')} style={[styles.actionBtn, { backgroundColor: '#25D366' }]}>
+                <Ionicons name="logo-whatsapp" size={20} color="#FFF" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => handleAction('mailto')} style={styles.actionBtn}>
+                <Ionicons name="mail" size={20} color="#000" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Custom Tabs */}
+          <View style={styles.tabsContainer}>
+            {TABS.map((tab) => (
+              <TouchableOpacity 
+                key={tab} 
+                onPress={() => setActiveTab(tab)}
+                style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
+              >
+                <Text style={[styles.tabButtonText, { color: activeTab === tab ? '#FFCC00' : '#888' }]}>{tab}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {renderContent()}
+        </ScrollView>
       </View>
-
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Profile Card Header */}
-        <View style={[styles.profileHeader, { backgroundColor: '#181818' }]}>
-          <View style={styles.avatarLarge}>
-            {clientData?.avatar ? (
-              <Image source={{ uri: clientData.avatar }} style={{ width: 90, height: 90, borderRadius: 30 }} />
-            ) : (
-              <Text style={styles.avatarText}>{clientData?.name?.substring(0, 2).toUpperCase() || '??'}</Text>
-            )}
-          </View>
-          <Text style={styles.clientName}>{clientData?.name || 'Chargement...'}</Text>
-          <Text style={styles.clientIndustry}>{clientData?.company_name} • {clientData?.country}</Text>
-
-          {/* Quick Actions */}
-          <View style={styles.quickActions}>
-            <TouchableOpacity onPress={() => handleAction('tel')} style={styles.actionBtn}>
-              <Ionicons name="call" size={20} color="#000" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => handleAction('whatsapp')} style={[styles.actionBtn, { backgroundColor: '#25D366' }]}>
-              <Ionicons name="logo-whatsapp" size={20} color="#FFF" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => handleAction('mailto')} style={styles.actionBtn}>
-              <Ionicons name="mail" size={20} color="#000" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Custom Tabs */}
-        <View style={styles.tabsContainer}>
-          {TABS.map((tab) => (
-            <TouchableOpacity 
-              key={tab} 
-              onPress={() => setActiveTab(tab)}
-              style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
-            >
-              <Text style={[styles.tabButtonText, { color: activeTab === tab ? '#FFCC00' : '#888' }]}>{tab}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {renderContent()}
-      </ScrollView>
-    </View>
+    </ProtectedRoute>
   );
 }
 

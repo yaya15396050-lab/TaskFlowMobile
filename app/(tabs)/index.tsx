@@ -59,7 +59,7 @@ export default function HomeScreen() {
       setStats({
         activeDiligences: dilisResponse.data?.length || 0,
         totalTasks: tasksResponse.data?.length || 0,
-        userName: user?.name || 'Williams Guy',
+        userName: user?.name || '',
         honoraires: honorairesResponse.data?.sum || '0',
         unreadNotifs: notifResponse.data?.count || 0
       });

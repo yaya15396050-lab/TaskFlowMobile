@@ -27,7 +27,10 @@ export default function CreateDiligenceScreen() {
     withoutDeadline: false,
     department: '',
     category: '',
-    client_id: ''
+    client_id: '',
+    send_email: true,
+    send_sms: false,
+    send_whatsapp: false
   });
 
   const [showStartPicker, setShowStartPicker] = useState(false);
@@ -64,12 +67,18 @@ Département : ${form.department}.
 Catégorie : ${form.category || 'Général'}.
 Date de début : ${form.startDate.toLocaleDateString('fr-FR')}.
 Date limite : ${form.withoutDeadline ? 'Aucune' : form.deadline.toLocaleDateString('fr-FR')}.
-Code : ${form.code}`;
+Code : ${form.code}
+Notification Email : ${form.send_email ? 'Oui' : 'Non'}
+Notification SMS : ${form.send_sms ? 'Oui' : 'Non'}
+Notification WhatsApp : ${form.send_whatsapp ? 'Oui' : 'Non'}`;
 
       await api.post('/customer-requests/storeRequest', {
         name: form.name,
         type_request: 'diligence',
         request_text: reqText,
+        send_email: form.send_email ? 1 : 0,
+        send_sms: form.send_sms ? 1 : 0,
+        send_whatsapp: form.send_whatsapp ? 1 : 0
       });
 
       Alert.alert('Succès', 'Diligence enregistrée sous forme de demande avec succès !', [
@@ -197,7 +206,7 @@ Code : ${form.code}`;
 
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-            Nom de la diligence <Text style={styles.required}>*</Text>
+            Nom de la diligence *
           </Text>
           <TextInput 
             style={[styles.input, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground, color: themeColors.text }]}
@@ -211,7 +220,7 @@ Code : ${form.code}`;
         <View style={styles.row}>
           <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
             <Text style={[styles.label, { color: themeColors.textSecondary }]}>
-              Date de début <Text style={styles.required}>*</Text>
+              Date de début *
             </Text>
             <TouchableOpacity 
               style={[styles.selectBox, { borderColor: themeColors.border, backgroundColor: themeColors.cardBackground }]}
@@ -303,6 +312,39 @@ Code : ${form.code}`;
           </TouchableOpacity>
         </View>
 
+        {/* Notifications */}
+        <Text style={[styles.sectionSubtitle, { color: themeColors.text, marginTop: 10, marginBottom: 15 }]}>Canaux de Notification</Text>
+        
+        <View style={styles.switchRow}>
+          <Switch 
+            value={form.send_email}
+            onValueChange={(v) => setForm({...form, send_email: v})}
+            trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
+            thumbColor={form.send_email ? '#FFCC00' : '#f4f3f4'}
+          />
+          <Text style={[styles.switchLabel, { color: themeColors.textSecondary, marginLeft: 10 }]}>Notifier par E-mail (actif)</Text>
+        </View>
+
+        <View style={styles.switchRow}>
+          <Switch 
+            value={form.send_sms}
+            onValueChange={(v) => setForm({...form, send_sms: v})}
+            trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
+            thumbColor={form.send_sms ? '#FFCC00' : '#f4f3f4'}
+          />
+          <Text style={[styles.switchLabel, { color: themeColors.textSecondary, marginLeft: 10 }]}>Notifier par SMS (non configuré)</Text>
+        </View>
+
+        <View style={styles.switchRow}>
+          <Switch 
+            value={form.send_whatsapp}
+            onValueChange={(v) => setForm({...form, send_whatsapp: v})}
+            trackColor={{ false: '#767577', true: 'rgba(255, 204, 0, 0.5)' }}
+            thumbColor={form.send_whatsapp ? '#FFCC00' : '#f4f3f4'}
+          />
+          <Text style={[styles.switchLabel, { color: themeColors.textSecondary, marginLeft: 10 }]}>Notifier par WhatsApp (non configuré)</Text>
+        </View>
+
         <TouchableOpacity 
           style={[styles.submitBtn, { opacity: submitting ? 0.7 : 1 }]} 
           onPress={handleSubmit}
@@ -339,6 +381,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#FFF', fontSize: 18, fontWeight: '800' },
   content: { padding: 24, paddingBottom: 100 },
   sectionTitle: { fontSize: 20, fontWeight: '800', marginBottom: 20 },
+  sectionSubtitle: { fontSize: 15, fontWeight: '700' },
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 12, fontWeight: '700', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   required: { color: '#e74c3c' },
@@ -346,9 +389,9 @@ const styles = StyleSheet.create({
   selectBox: { height: 55, borderWidth: 1, borderRadius: 15, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   selectText: { fontSize: 15, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 25, marginTop: -5 },
-  switchLabel: { marginLeft: 10, fontSize: 14, flex: 1, fontWeight: '500' },
-  submitBtn: { backgroundColor: '#FFCC00', height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', marginTop: 10, elevation: 3 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
+  switchLabel: { fontSize: 14, fontWeight: '500', flex: 1 },
+  submitBtn: { backgroundColor: '#FFCC00', height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', marginTop: 20, elevation: 3 },
   submitBtnText: { color: '#000', fontSize: 16, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 25, paddingBottom: 40, maxHeight: '80%' },

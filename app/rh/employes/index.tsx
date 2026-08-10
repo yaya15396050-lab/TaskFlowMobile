@@ -5,6 +5,8 @@ import { useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
 import { FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator, RefreshControl } from 'react-native';
 import api from '@/services/api-service';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function EmployeesScreen() {
   const router = useRouter();
@@ -15,6 +17,8 @@ export default function EmployeesScreen() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const { can, isAdmin } = usePermissions();
+
 
   const fetchEmployees = async () => {
     try {
@@ -89,7 +93,8 @@ export default function EmployeesScreen() {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+    <ProtectedRoute permission="view_employees">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Search Header */}
       <View style={[styles.header, { backgroundColor: '#181818' }]}>
         <View style={styles.titleRow}>
@@ -97,9 +102,13 @@ export default function EmployeesScreen() {
             <Ionicons name="arrow-back" size={24} color="#FFCC00" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Annuaire Employés</Text>
-          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/rh/employes/create')}>
-            <Ionicons name="person-add-outline" size={22} color="#FFCC00" />
-          </TouchableOpacity>
+          {(isAdmin() || can('add_employees')) ? (
+            <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/rh/employes/create')}>
+              <Ionicons name="person-add-outline" size={22} color="#FFCC00" />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.addBtn} />
+          )}
         </View>
 
         <View style={styles.searchBar}>
@@ -134,7 +143,8 @@ export default function EmployeesScreen() {
           )
         }
       />
-    </View>
+      </View>
+    </ProtectedRoute>
   );
 }
 

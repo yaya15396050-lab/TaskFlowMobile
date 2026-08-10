@@ -21,11 +21,8 @@ export default function SituationsSocialesScreen() {
 
   const fetchSocialData = async () => {
     try {
-      const userData = await SecureStore.getItemAsync('user_data');
-      const user = userData ? JSON.parse(userData) : null;
-      const userId = user?.id || '531';
-      
-      const response = await api.get(`/dashboard/situationsSocial/${userId}`);
+      // Utilise le nouvel endpoint qui retourne TOUTES les situations sociales (pour employés/admin)
+      const response = await api.get('/situations-social/all');
       setSocialData(response.data.data || response.data || []);
     } catch (error) {
       console.error('Erreur social:', error);

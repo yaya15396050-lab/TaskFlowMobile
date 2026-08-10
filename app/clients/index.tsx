@@ -5,6 +5,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState, useEffect } from 'react';
 import api from '@/services/api-service';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { usePermissions } from '@/hooks/use-permissions';
 
 interface Client {
   id: string;
@@ -23,6 +25,7 @@ export default function ClientsListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const { can, isAdmin } = usePermissions();
 
   const fetchClients = async () => {
     try {
@@ -109,60 +112,66 @@ export default function ClientsListScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-      {/* Header with Search */}
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={24} color="#FFCC00" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Clientèle</Text>
-          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/clients/create')}>
-            <Ionicons name="person-add-outline" size={22} color="#FFCC00" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color="#999" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Rechercher un client..."
-            placeholderTextColor="#999"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery !== '' && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color="#999" />
+    <ProtectedRoute permission="view_clients">
+      <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+        {/* Header with Search */}
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+              <Ionicons name="arrow-back" size={24} color="#FFCC00" />
             </TouchableOpacity>
-          )}
-        </View>
-      </View>
+            <Text style={styles.headerTitle}>Clientèle</Text>
+            {(isAdmin() || can('add_clients')) ? (
+              <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/clients/create')}>
+                <Ionicons name="person-add-outline" size={22} color="#FFCC00" />
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.addBtn} />
+            )}
+          </View>
 
-      {loading ? (
-        <View style={styles.emptyContainer}>
-          <ActivityIndicator size="large" color={themeColors.accent} />
-          <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>Chargement des clients...</Text>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={20} color="#999" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Rechercher un client..."
+              placeholderTextColor="#999"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery !== '' && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color="#999" />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      ) : (
-        <FlatList
-          data={filteredClients}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderClientItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeColors.accent} />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Ionicons name="people-outline" size={64} color={themeColors.border} />
-              <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>Aucun client trouvé</Text>
-            </View>
-          }
-        />
-      )}
-    </View>
+
+        {loading ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="large" color={themeColors.accent} />
+            <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>Chargement des clients...</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={filteredClients}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={renderClientItem}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeColors.accent} />
+            }
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <Ionicons name="people-outline" size={64} color={themeColors.border} />
+                <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>Aucun client trouvé</Text>
+              </View>
+            }
+          />
+        )}
+      </View>
+    </ProtectedRoute>
   );
 }
 

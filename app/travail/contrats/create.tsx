@@ -177,10 +177,12 @@ export default function CreateContractScreen() {
             value={form.startDate}
             mode="date"
             display="default"
-            onChange={(event: DateTimePickerEvent, date?: Date) => {
+            onValueChange={(event: any, date?: Date) => {
               setShowStartPicker(false);
               if (date) setForm({...form, startDate: date});
             }}
+            onDismiss={() => setShowStartPicker(false)}
+            onNeutralButtonPress={() => setShowStartPicker(false)}
           />
         )}
 
@@ -189,10 +191,12 @@ export default function CreateContractScreen() {
             value={form.endDate}
             mode="date"
             display="default"
-            onChange={(event: DateTimePickerEvent, date?: Date) => {
+            onValueChange={(event: any, date?: Date) => {
               setShowEndPicker(false);
               if (date) setForm({...form, endDate: date});
             }}
+            onDismiss={() => setShowEndPicker(false)}
+            onNeutralButtonPress={() => setShowEndPicker(false)}
           />
         )}
 

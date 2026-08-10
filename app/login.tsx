@@ -45,7 +45,7 @@ export default function LoginScreen() {
         device_name: Platform.OS + '_' + (Platform.Version || 'unknown'),
       });
 
-      const { token, user } = response.data;
+      const { token, user, permissions } = response.data;
       
       // On crée un objet utilisateur épuré pour éviter l'erreur de taille SecureStore (> 2048 octets)
       const minimalUser = {
@@ -53,13 +53,15 @@ export default function LoginScreen() {
         name: user.name,
         email: user.email,
         avatar: user.image_url || user.avatar_url,
-        role: user.roles?.[0]?.name || 'employé'
+        roles: user.roles || [],                             // tableau complet des rôles
+        role: user.roles?.[0] || 'employé'                  // 1er rôle pour affichage
       };
       
-      // Stockage sécurisé du token et des infos user épurées
+      // Stockage sécurisé du token, des infos user épurées et des permissions
       const cleanToken = token.trim();
       await SecureStore.setItemAsync('user_token', cleanToken);
       await SecureStore.setItemAsync('user_data', JSON.stringify(minimalUser));
+      await SecureStore.setItemAsync('user_permissions', JSON.stringify(permissions || {}));
       
       console.log('Login réussi', { user: minimalUser, token: cleanToken });
 
@@ -69,7 +71,10 @@ export default function LoginScreen() {
       console.error('Erreur de connexion', error.response?.data || error.message);
       
       let errorMsg = 'Impossible de se connecter au serveur.';
-      if (error.response?.status === 401) {
+      
+      if (error.response?.data?.isHtmlError || error.response?.status === 503) {
+        errorMsg = error.response?.data?.message || 'Le serveur est temporairement indisponible (maintenance ou surcharge). Veuillez réessayer plus tard.';
+      } else if (error.response?.status === 401) {
         errorMsg = 'Email ou mot de passe incorrect.';
       } else if (error.message === 'Network Error') {
         errorMsg = 'Erreur réseau : Vérifiez l\'URL de votre API dans services/api-service.ts';
