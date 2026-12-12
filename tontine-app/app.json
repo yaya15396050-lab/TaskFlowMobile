@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Tontine",
+    "slug": "tontine-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "tontine",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.tontine"
+    },
+    "android": {
+      "package": "com.example.tontine",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#0f766e"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
