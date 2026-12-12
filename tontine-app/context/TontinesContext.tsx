@@ -1,11 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { aujourdhui } from '@/lib/dates';
 import { echangerOrdre, paiementDe, penalitePour } from '@/lib/tontine';
-import type { Tontine } from '@/lib/types';
+import type { MoyenPaiement, Tontine } from '@/lib/types';
 import { synchroniserRappels, supprimerRappels } from '@/services/rappels';
 import { chargerTontines, nouvelId, sauvegarderTontines } from '@/services/stockage';
 
 export type NouvelleTontine = Omit<Tontine, 'id' | 'paiements' | 'toursVerses' | 'creeLe'>;
+
+export interface DetailsPaiement {
+  date?: string;
+  moyen?: MoyenPaiement;
+  reference?: string;
+}
+
+export type ParametresPaiement = Pick<Tontine, 'telephoneTresorier' | 'indicatif'>;
 
 interface TontinesContextValue {
   tontines: Tontine[];
@@ -13,7 +21,8 @@ interface TontinesContextValue {
   obtenir: (id: string) => Tontine | undefined;
   creer: (data: NouvelleTontine) => Promise<Tontine>;
   supprimer: (id: string) => Promise<void>;
-  enregistrerPaiement: (tontineId: string, membreId: string, tour: number, date?: string) => Promise<void>;
+  enregistrerPaiement: (tontineId: string, membreId: string, tour: number, details?: DetailsPaiement) => Promise<void>;
+  modifierParametresPaiement: (tontineId: string, parametres: ParametresPaiement) => Promise<void>;
   annulerPaiement: (tontineId: string, membreId: string, tour: number) => Promise<void>;
   basculerVersement: (tontineId: string, tour: number) => Promise<void>;
   echangerPlaces: (tontineId: string, i: number, j: number) => Promise<void>;
@@ -71,14 +80,25 @@ export function TontinesProvider({ children }: { children: React.ReactNode }) {
         supprimerRappels(id).catch(() => {});
       },
 
-      enregistrerPaiement: async (tontineId, membreId, tour, date = aujourdhui()) => {
+      enregistrerPaiement: async (tontineId, membreId, tour, details = {}) => {
+        const date = details.date ?? aujourdhui();
+        const reference = details.reference?.trim() || undefined;
         await modifier(tontineId, (t) => {
           if (paiementDe(t, membreId, tour)) return t;
           return {
             ...t,
             paiements: [
               ...t.paiements,
-              { id: nouvelId(), membreId, tour, montant: t.montantCotisation, penalite: penalitePour(t, tour, date), date },
+              {
+                id: nouvelId(),
+                membreId,
+                tour,
+                montant: t.montantCotisation,
+                penalite: penalitePour(t, tour, date),
+                date,
+                moyen: details.moyen,
+                reference,
+              },
             ],
           };
         });
@@ -99,6 +119,14 @@ export function TontinesProvider({ children }: { children: React.ReactNode }) {
             : [...t.toursVerses, tour].sort((a, b) => a - b),
         }));
         if (t) synchroniserRappels(t).catch(() => {});
+      },
+
+      modifierParametresPaiement: async (tontineId, parametres) => {
+        await modifier(tontineId, (t) => ({
+          ...t,
+          telephoneTresorier: parametres.telephoneTresorier?.trim() || undefined,
+          indicatif: parametres.indicatif?.replace(/\D/g, '') || undefined,
+        }));
       },
 
       echangerPlaces: async (tontineId, i, j) => {

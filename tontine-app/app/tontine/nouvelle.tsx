@@ -11,6 +11,7 @@ import { formatMontant } from '@/lib/tontine';
 import type { Frequence, Membre } from '@/lib/types';
 import { demanderAutorisation, rappelsDisponibles } from '@/services/rappels';
 import { nouvelId } from '@/services/stockage';
+import { INDICATIF_PAR_DEFAUT } from '@/lib/paiement';
 
 const FREQUENCES: { valeur: Frequence; libelle: string }[] = [
   { valeur: 'hebdomadaire', libelle: 'Semaine' },
@@ -34,6 +35,8 @@ export default function NouvelleTontine() {
   const [dateDebut, setDateDebut] = useState(aujourdhui());
   const [penalite, setPenalite] = useState('0');
   const [devise, setDevise] = useState('FCFA');
+  const [telTresorier, setTelTresorier] = useState('');
+  const [indicatif, setIndicatif] = useState(INDICATIF_PAR_DEFAUT);
   const [membres, setMembres] = useState<Membre[]>([]);
   const [nomMembre, setNomMembre] = useState('');
   const [telMembre, setTelMembre] = useState('');
@@ -96,6 +99,8 @@ export default function NouvelleTontine() {
         devise: devise.trim(),
         membres,
         rappelsActifs: actifs,
+        telephoneTresorier: telTresorier.trim() || undefined,
+        indicatif: indicatif.replace(/\D/g, '') || INDICATIF_PAR_DEFAUT,
       });
       router.replace(`/tontine/${t.id}`);
     } catch {
@@ -142,6 +147,25 @@ export default function NouvelleTontine() {
           erreur={erreurs.penalite}
           aide="Ajoutée à une cotisation payée après l'échéance."
         />
+
+        <TitreSection>Réception des cotisations</TitreSection>
+        <View style={styles.rangee}>
+          <View style={{ width: 90 }}>
+            <Champ libelle="Indicatif" keyboardType="number-pad" value={indicatif} onChangeText={setIndicatif} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Champ
+              libelle="N° Mobile Money du trésorier"
+              placeholder="07 00 00 00 00"
+              keyboardType="phone-pad"
+              value={telTresorier}
+              onChangeText={setTelTresorier}
+            />
+          </View>
+        </View>
+        <Text style={[styles.aide, { marginTop: -6, marginBottom: 4 }]}>
+          Optionnel. Indiqué aux membres dans les relances WhatsApp / SMS.
+        </Text>
 
         <TitreSection action={membres.length > 1 ? <Pressable onPress={melanger} accessibilityRole="button" style={styles.lienBouton}><Ionicons name="shuffle" size={16} color={couleurs.primaire} /><Text style={styles.lien}>Tirage au sort</Text></Pressable> : undefined}>
           {`Membres et ordre de passage (${membres.length})`}

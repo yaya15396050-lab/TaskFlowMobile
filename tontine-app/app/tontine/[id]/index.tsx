@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Badge, BarreProgression, Bouton, BoutonIcone, Carte, EtatVide, Kpi, TitreSection } from '@/components/ui';
+import { Badge, BarreProgression, Bouton, BoutonIcone, Carte, Champ, EtatVide, Kpi, TitreSection } from '@/components/ui';
 import { useConfirmation } from '@/components/confirmation';
+import { Feuille, FeuilleEnvoi } from '@/components/feuilles';
 import { couleurs } from '@/constants/theme';
 import { useTontines } from '@/context/TontinesContext';
 import { aujourdhui, formatDate, LIBELLES_FREQUENCE } from '@/lib/dates';
@@ -18,14 +19,20 @@ import {
   statistiques,
   tourEnCours,
 } from '@/lib/tontine';
+import { INDICATIF_PAR_DEFAUT, messageRelance, numeroInternational } from '@/lib/paiement';
+import type { Membre } from '@/lib/types';
 import { demanderAutorisation, rappelsDisponibles } from '@/services/rappels';
 import { partagerRapport } from '@/services/rapport';
 
 export default function DetailTontine() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { obtenir, supprimer, definirRappels, echangerPlaces, chargement } = useTontines();
+  const { obtenir, supprimer, definirRappels, echangerPlaces, modifierParametresPaiement, chargement } = useTontines();
   const [editionOrdre, setEditionOrdre] = useState(false);
+  const [relance, setRelance] = useState<{ membre: Membre; tours: number[] } | null>(null);
+  const [editionReception, setEditionReception] = useState(false);
+  const [telTresorier, setTelTresorier] = useState('');
+  const [indicatif, setIndicatif] = useState('');
   const [export_, setExport] = useState(false);
   const t = obtenir(id);
   const demander = useConfirmation();
@@ -43,6 +50,20 @@ export default function DetailTontine() {
   const listeImpayes = impayes(t, today);
   const m = (v: number) => formatMontant(v, t.devise);
   const tours = Array.from({ length: nombreDeTours(t) }, (_, i) => i);
+
+  // Impayés regroupés par membre : une seule relance couvre tous ses tours en retard.
+  const impayesParMembre = t.membres
+    .map((membre) => {
+      const siens = listeImpayes.filter((i) => i.membre.id === membre.id);
+      return { membre, tours: siens.map((i) => i.tour), total: siens.reduce((sum, i) => sum + i.montant + i.penalite, 0) };
+    })
+    .filter((x) => x.tours.length > 0);
+
+  const ouvrirReception = () => {
+    setTelTresorier(t.telephoneTresorier ?? '');
+    setIndicatif(t.indicatif ?? INDICATIF_PAR_DEFAUT);
+    setEditionReception(true);
+  };
 
   const exporter = async () => {
     setExport(true);
@@ -107,23 +128,54 @@ export default function DetailTontine() {
           <Kpi libelle="Impayés" valeur={m(s.totalImpaye)} couleur={s.totalImpaye > 0 ? couleurs.danger : couleurs.succes} />
         </View>
 
-        {listeImpayes.length > 0 && (
+        <TitreSection>Réception des cotisations</TitreSection>
+        <Pressable onPress={ouvrirReception} accessibilityRole="button" accessibilityLabel="Modifier le numéro de réception">
+          <Carte style={styles.ligne}>
+            <Ionicons name="phone-portrait-outline" size={22} color={couleurs.primaire} />
+            <View style={{ flex: 1 }}>
+              {t.telephoneTresorier ? (
+                <>
+                  <Text style={styles.ligneTitre}>{t.telephoneTresorier}</Text>
+                  <Text style={styles.aide}>Numéro Mobile Money indiqué dans les relances</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.ligneTitre}>Ajouter le numéro du trésorier</Text>
+                  <Text style={styles.aide}>Il sera indiqué aux membres dans les relances</Text>
+                </>
+              )}
+            </View>
+            <Ionicons name="create-outline" size={20} color={couleurs.texteSecondaire} />
+          </Carte>
+        </Pressable>
+
+        {impayesParMembre.length > 0 && (
           <>
             <TitreSection>{`Impayés (${listeImpayes.length})`}</TitreSection>
             <Carte style={{ paddingVertical: 4 }}>
-              {listeImpayes.map((i, idx) => (
-                <Pressable
-                  key={`${i.membre.id}-${i.tour}`}
-                  onPress={() => router.push(`/tontine/${t.id}/tour/${i.tour}`)}
-                  style={[styles.ligne, idx > 0 && styles.separateur]}
-                >
-                  <Ionicons name="alert-circle" size={20} color={couleurs.danger} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.ligneTitre}>{i.membre.nom}</Text>
-                    <Text style={styles.aide}>Tour {i.tour + 1} · échu le {formatDate(i.echeance)}</Text>
-                  </View>
-                  <Text style={[styles.montant, { color: couleurs.danger }]}>{m(i.montant + i.penalite)}</Text>
-                </Pressable>
+              {impayesParMembre.map((x, idx) => (
+                <View key={x.membre.id} style={[styles.ligne, idx > 0 && styles.separateur]}>
+                  <Pressable
+                    style={styles.ligneImpaye}
+                    onPress={() => router.push(`/tontine/${t.id}/tour/${x.tours[0]}`)}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="alert-circle" size={20} color={couleurs.danger} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.ligneTitre}>{x.membre.nom}</Text>
+                      <Text style={styles.aide}>
+                        {x.tours.length > 1 ? 'Tours' : 'Tour'} {x.tours.map((n) => n + 1).join(', ')}
+                      </Text>
+                      <Text style={[styles.montant, { color: couleurs.danger }]}>{m(x.total)}</Text>
+                    </View>
+                  </Pressable>
+                  <Bouton
+                    libelle="Relancer"
+                    icone="chatbubble-ellipses-outline"
+                    variante="secondaire"
+                    onPress={() => setRelance({ membre: x.membre, tours: x.tours })}
+                  />
+                </View>
               ))}
             </Carte>
           </>
@@ -259,6 +311,42 @@ export default function DetailTontine() {
           }
         />
       </ScrollView>
+
+      <FeuilleEnvoi
+        visible={relance !== null}
+        onClose={() => setRelance(null)}
+        titre={`Relancer ${relance?.membre.nom ?? ''}`}
+        message={relance ? messageRelance(t, relance.membre, relance.tours, today) : ''}
+        numero={relance ? numeroInternational(relance.membre.telephone, t.indicatif) : null}
+        telephoneAffiche={relance?.membre.telephone}
+      />
+
+      <Feuille visible={editionReception} onClose={() => setEditionReception(false)} titre="Réception des cotisations">
+        <Champ
+          libelle="Numéro Mobile Money du trésorier"
+          placeholder="07 00 00 00 00"
+          keyboardType="phone-pad"
+          value={telTresorier}
+          onChangeText={setTelTresorier}
+          aide="Indiqué dans les relances pour que les membres sachent où envoyer leur cotisation."
+        />
+        <Champ
+          libelle="Indicatif pays"
+          placeholder="225"
+          keyboardType="number-pad"
+          value={indicatif}
+          onChangeText={setIndicatif}
+          aide="Ajouté aux numéros des membres pour WhatsApp et SMS (225 Côte d'Ivoire, 221 Sénégal, 223 Mali, 226 Burkina Faso…)."
+        />
+        <Bouton
+          libelle="Enregistrer"
+          icone="checkmark"
+          onPress={async () => {
+            await modifierParametresPaiement(t.id, { telephoneTresorier: telTresorier, indicatif });
+            setEditionReception(false);
+          }}
+        />
+      </Feuille>
     </>
   );
 }
@@ -271,6 +359,7 @@ const styles = StyleSheet.create({
   prochainGrand: { color: '#fff', fontSize: 20, fontWeight: '700', marginVertical: 2 },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  ligneImpaye: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   separateur: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: couleurs.bordure },
   ligneTitre: { fontSize: 15, fontWeight: '600', color: couleurs.texte },
   montant: { fontSize: 14, fontWeight: '700' },

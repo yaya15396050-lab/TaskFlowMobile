@@ -13,6 +13,7 @@ import {
   paiementDe,
   statistiques,
 } from '@/lib/tontine';
+import { libelleMoyen, MOYENS } from '@/lib/paiement';
 import type { Tontine } from '@/lib/types';
 
 const echapper = (s: string) =>
@@ -47,6 +48,20 @@ export function genererHtmlRapport(t: Tontine): string {
     </tr>`;
   }).join('');
 
+  const nomDe = (id: string) => t.membres.find((x) => x.id === id)?.nom ?? '—';
+  const lignesPaiements = [...t.paiements]
+    .sort((a, b) => a.tour - b.tour || a.date.localeCompare(b.date))
+    .map((p) => `<tr><td>Tour ${p.tour + 1}</td><td>${echapper(nomDe(p.membreId))}</td><td>${formatDate(p.date)}</td><td>${libelleMoyen(p.moyen)}</td><td>${echapper(p.reference ?? '')}</td><td class="num">${m(p.montant + p.penalite)}</td></tr>`)
+    .join('');
+  const parMoyen = MOYENS.map((mo) => ({
+    libelle: mo.libelle,
+    total: t.paiements.filter((p) => p.moyen === mo.valeur).reduce((sum, p) => sum + p.montant + p.penalite, 0),
+  }))
+    .concat([{ libelle: 'Non précisé', total: t.paiements.filter((p) => !p.moyen).reduce((sum, p) => sum + p.montant + p.penalite, 0) }])
+    .filter((x) => x.total > 0)
+    .map((x) => `<div class="kpi">${x.libelle}<b>${m(x.total)}</b></div>`)
+    .join('');
+
   const lignesImpayes = impayes(t, today)
     .map((i) => `<tr><td>${echapper(i.membre.nom)}</td><td>Tour ${i.tour + 1}</td><td>${formatDate(i.echeance)}</td><td class="num">${m(i.montant + i.penalite)}</td></tr>`)
     .join('');
@@ -68,7 +83,7 @@ export function genererHtmlRapport(t: Tontine): string {
   td.nom { white-space: nowrap; }
 </style></head><body>
   <h1>${echapper(t.nom)}</h1>
-  <div class="meta">Relevé du ${formatDate(today)} · ${t.membres.length} membres · ${m(t.montantCotisation)} ${LIBELLES_FREQUENCE[t.frequence].toLowerCase()} · début le ${formatDate(t.dateDebut)}</div>
+  <div class="meta">${t.telephoneTresorier ? `Trésorier : ${echapper(t.telephoneTresorier)} · ` : ''}Relevé du ${formatDate(today)} · ${t.membres.length} membres · ${m(t.montantCotisation)} ${LIBELLES_FREQUENCE[t.frequence].toLowerCase()} · début le ${formatDate(t.dateDebut)}</div>
   <div class="kpis">
     <div class="kpi">Collecté<b>${m(s.totalCollecte)}</b></div>
     <div class="kpi">Versé aux bénéficiaires<b>${m(s.totalVerse)}</b></div>
@@ -79,6 +94,9 @@ export function genererHtmlRapport(t: Tontine): string {
   <table><tr><th>Tour</th><th>Échéance</th><th>Bénéficiaire</th><th>Collecté</th><th>Cagnotte</th></tr>${lignesTours}</table>
   <h2>Cotisations par membre</h2>
   <table><tr><th>Membre</th>${entetesTours}</tr>${lignesMembres}</table>
+  <h2>Paiements reçus</h2>
+  ${parMoyen ? `<div class="kpis">${parMoyen}</div><br/>` : ''}
+  ${lignesPaiements ? `<table><tr><th>Tour</th><th>Membre</th><th>Date</th><th>Moyen</th><th>Référence</th><th>Montant</th></tr>${lignesPaiements}</table>` : '<p>Aucun paiement enregistré.</p>'}
   <h2>Impayés</h2>
   ${lignesImpayes ? `<table><tr><th>Membre</th><th>Tour</th><th>Échéance</th><th>Dû</th></tr>${lignesImpayes}</table>` : '<p>Aucun impayé.</p>'}
 </body></html>`;
