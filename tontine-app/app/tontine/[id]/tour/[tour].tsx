@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BadgeStatut, Bouton, Carte, EtatVide, Kpi, TitreSection } from '@/components/ui';
+import { useConfirmation } from '@/components/confirmation';
 import { couleurs } from '@/constants/theme';
 import { useTontines } from '@/context/TontinesContext';
 import { aujourdhui, formatDate } from '@/lib/dates';
@@ -17,21 +18,13 @@ import {
   statutCotisation,
 } from '@/lib/tontine';
 
-function confirmer(titre: string, message: string, action: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${titre}\n\n${message}`)) action();
-    return;
-  }
-  Alert.alert(titre, message, [
-    { text: 'Annuler', style: 'cancel' },
-    { text: 'Confirmer', onPress: action },
-  ]);
-}
-
 export default function EcranTour() {
   const { id, tour: tourParam } = useLocalSearchParams<{ id: string; tour: string }>();
   const { obtenir, enregistrerPaiement, annulerPaiement, basculerVersement } = useTontines();
   const t = obtenir(id);
+  const demander = useConfirmation();
+  const confirmer = (titre: string, message: string, action: () => void, danger = false) =>
+    demander({ titre, message, action, danger });
   const tour = Number(tourParam);
 
   if (!t || !Number.isInteger(tour) || tour < 0 || tour >= t.membres.length) {
@@ -111,7 +104,7 @@ export default function EcranTour() {
                     accessibilityRole="button"
                     accessibilityLabel={`Annuler le paiement de ${membre.nom}`}
                     hitSlop={8}
-                    onPress={() => confirmer('Annuler le paiement ?', `La cotisation de ${membre.nom} pour le tour ${tour + 1} sera supprimée.`, () => annulerPaiement(t.id, membre.id, tour))}
+                    onPress={() => confirmer('Annuler le paiement ?', `La cotisation de ${membre.nom} pour le tour ${tour + 1} sera supprimée.`, () => annulerPaiement(t.id, membre.id, tour), true)}
                     style={styles.coche}
                   >
                     <Ionicons name="checkmark-circle" size={32} color={couleurs.succes} />

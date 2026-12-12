@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ConfirmationProvider } from '@/components/confirmation';
 import { couleurs } from '@/constants/theme';
 import { TontinesProvider } from '@/context/TontinesContext';
 
@@ -8,6 +9,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <TontinesProvider>
+        <ConfirmationProvider>
         <StatusBar style="light" />
         <Stack
           screenOptions={{
@@ -23,6 +25,7 @@ export default function RootLayout() {
           <Stack.Screen name="tontine/[id]/index" options={{ title: 'Tontine' }} />
           <Stack.Screen name="tontine/[id]/tour/[tour]" options={{ title: 'Tour' }} />
         </Stack>
+        </ConfirmationProvider>
       </TontinesProvider>
     </SafeAreaProvider>
   );

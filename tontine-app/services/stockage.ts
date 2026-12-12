@@ -8,9 +8,9 @@ import type { Tontine } from '@/lib/types';
 const CLE = 'tontines:v1';
 
 export async function chargerTontines(): Promise<Tontine[]> {
-  const brut = await AsyncStorage.getItem(CLE);
-  if (!brut) return [];
   try {
+    const brut = await AsyncStorage.getItem(CLE);
+    if (!brut) return [];
     const data = JSON.parse(brut);
     return Array.isArray(data) ? data : [];
   } catch {
@@ -19,7 +19,11 @@ export async function chargerTontines(): Promise<Tontine[]> {
 }
 
 export async function sauvegarderTontines(tontines: Tontine[]): Promise<void> {
-  await AsyncStorage.setItem(CLE, JSON.stringify(tontines));
+  try {
+    await AsyncStorage.setItem(CLE, JSON.stringify(tontines));
+  } catch {
+    // Stockage indisponible (navigateur restreint) : les données restent en mémoire pour la session.
+  }
 }
 
 export function nouvelId(): string {

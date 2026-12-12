@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Badge, BarreProgression, Bouton, Carte, EtatVide, Kpi, TitreSection } from '@/components/ui';
+import { useConfirmation } from '@/components/confirmation';
 import { couleurs } from '@/constants/theme';
 import { useTontines } from '@/context/TontinesContext';
 import { aujourdhui, formatDate, LIBELLES_FREQUENCE } from '@/lib/dates';
@@ -20,23 +21,16 @@ import {
 import { demanderAutorisation, rappelsDisponibles } from '@/services/rappels';
 import { partagerRapport } from '@/services/rapport';
 
-function confirmer(titre: string, message: string, action: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${titre}\n\n${message}`)) action();
-    return;
-  }
-  Alert.alert(titre, message, [
-    { text: 'Annuler', style: 'cancel' },
-    { text: 'Confirmer', style: 'destructive', onPress: action },
-  ]);
-}
-
 export default function DetailTontine() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { obtenir, supprimer, definirRappels, chargement } = useTontines();
   const [export_, setExport] = useState(false);
   const t = obtenir(id);
+  const demander = useConfirmation();
+  const confirmer = (titre: string, message: string, action: () => void, danger = false) =>
+    demander({ titre, message, action, danger });
+  const informer = (titre: string, message: string) => demander({ titre, message, info: true });
 
   if (!t) {
     return chargement ? null : <EtatVide icone="alert-circle-outline" titre="Tontine introuvable" texte="Elle a peut-être été supprimée." />;
@@ -54,7 +48,7 @@ export default function DetailTontine() {
     try {
       await partagerRapport(t);
     } catch {
-      Alert.alert('Erreur', "Le relevé n'a pas pu être généré.");
+      informer('Erreur', "Le relevé n'a pas pu être généré.");
     } finally {
       setExport(false);
     }
@@ -62,7 +56,7 @@ export default function DetailTontine() {
 
   const changerRappels = async (actifs: boolean) => {
     if (actifs && !(await demanderAutorisation())) {
-      Alert.alert('Notifications refusées', "Autorisez les notifications dans les réglages du téléphone pour recevoir les rappels.");
+      informer('Notifications refusées', "Autorisez les notifications dans les réglages du téléphone pour recevoir les rappels.");
       return;
     }
     await definirRappels(t.id, actifs);
@@ -203,7 +197,11 @@ export default function DetailTontine() {
             <Switch value={t.rappelsActifs} onValueChange={changerRappels} trackColor={{ true: couleurs.primaire }} />
           </Carte>
         )}
-        <Bouton libelle="Partager le relevé (PDF)" icone="share-outline" onPress={exporter} chargement={export_} />
+        {Platform.OS === 'web' ? (
+          <Text style={[styles.aide, { marginBottom: 4 }]}>Le relevé PDF et les rappels sont disponibles dans l'app installée sur le téléphone.</Text>
+        ) : (
+          <Bouton libelle="Partager le relevé (PDF)" icone="share-outline" onPress={exporter} chargement={export_} />
+        )}
         <Bouton
           libelle="Supprimer la tontine"
           icone="trash-outline"
@@ -213,7 +211,7 @@ export default function DetailTontine() {
             confirmer('Supprimer la tontine ?', `« ${t.nom} » et tout son historique seront définitivement supprimés.`, async () => {
               await supprimer(t.id);
               router.replace('/');
-            })
+            }, true)
           }
         />
       </ScrollView>

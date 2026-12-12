@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Bouton, Carte, Champ, Segment, TitreSection } from '@/components/ui';
+import { useConfirmation } from '@/components/confirmation';
 import { couleurs } from '@/constants/theme';
 import { useTontines } from '@/context/TontinesContext';
 import { aujourdhui, echeanceDuTour, estDateValide, formatDate } from '@/lib/dates';
@@ -22,6 +23,10 @@ const versNombre = (s: string) => Number(s.replace(/[\s ]/g, '').replace(',', 
 export default function NouvelleTontine() {
   const router = useRouter();
   const { creer } = useTontines();
+  const demander = useConfirmation();
+  const confirmer = (titre: string, message: string, action: () => void, danger = false) =>
+    demander({ titre, message, action, danger });
+  const informer = (titre: string, message: string) => demander({ titre, message, info: true });
 
   const [nom, setNom] = useState('');
   const [montant, setMontant] = useState('');
@@ -94,7 +99,7 @@ export default function NouvelleTontine() {
       });
       router.replace(`/tontine/${t.id}`);
     } catch {
-      Alert.alert('Erreur', "La tontine n'a pas pu être enregistrée.");
+      informer('Erreur', "La tontine n'a pas pu être enregistrée.");
       setEnregistrement(false);
     }
   };
