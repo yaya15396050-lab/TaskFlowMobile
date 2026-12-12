@@ -26,8 +26,10 @@ export function ConfirmationProvider({ children }: { children: React.ReactNode }
     <ConfirmationContext.Provider value={demander}>
       {children}
       <Modal visible={demande !== null} transparent animationType="fade" onRequestClose={fermer}>
-        <Pressable style={styles.fond} onPress={fermer}>
-          <Pressable style={styles.boite} onPress={() => {}}>
+        <View style={styles.fond}>
+          {/* Fond cliquable séparé de la boîte : pas de zones tactiles imbriquées (elles bloquent les boutons au toucher). */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={fermer} accessibilityLabel="Fermer" />
+          <View style={styles.boite}>
             <Text style={styles.titre}>{demande?.titre}</Text>
             <Text style={styles.message}>{demande?.message}</Text>
             <View style={styles.boutons}>
@@ -48,8 +50,8 @@ export function ConfirmationProvider({ children }: { children: React.ReactNode }
                 <Text style={styles.confirmerTexte}>{demande?.info ? 'OK' : (demande?.libelleConfirmer ?? 'Confirmer')}</Text>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </ConfirmationContext.Provider>
   );

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Bouton, Carte, Champ, Segment, TitreSection } from '@/components/ui';
+import { Bouton, BoutonIcone, Carte, Champ, Segment, TitreSection } from '@/components/ui';
 import { useConfirmation } from '@/components/confirmation';
 import { couleurs } from '@/constants/theme';
 import { useTontines } from '@/context/TontinesContext';
@@ -143,7 +143,7 @@ export default function NouvelleTontine() {
           aide="Ajoutée à une cotisation payée après l'échéance."
         />
 
-        <TitreSection action={membres.length > 1 ? <Pressable onPress={melanger} hitSlop={8}><Text style={styles.lien}>Tirage au sort</Text></Pressable> : undefined}>
+        <TitreSection action={membres.length > 1 ? <Pressable onPress={melanger} accessibilityRole="button" style={styles.lienBouton}><Ionicons name="shuffle" size={16} color={couleurs.primaire} /><Text style={styles.lien}>Tirage au sort</Text></Pressable> : undefined}>
           {`Membres et ordre de passage (${membres.length})`}
         </TitreSection>
         <Carte style={{ gap: 0, paddingVertical: membres.length ? 4 : 16 }}>
@@ -155,15 +155,16 @@ export default function NouvelleTontine() {
                 <Text style={styles.membreNom}>{m.nom}</Text>
                 {m.telephone ? <Text style={styles.aide}>{m.telephone}</Text> : null}
               </View>
-              <Pressable onPress={() => deplacer(i, -1)} disabled={i === 0} hitSlop={6} accessibilityLabel={`Monter ${m.nom}`}>
-                <Ionicons name="chevron-up" size={22} color={i === 0 ? couleurs.bordure : couleurs.texteSecondaire} />
-              </Pressable>
-              <Pressable onPress={() => deplacer(i, 1)} disabled={i === membres.length - 1} hitSlop={6} accessibilityLabel={`Descendre ${m.nom}`}>
-                <Ionicons name="chevron-down" size={22} color={i === membres.length - 1 ? couleurs.bordure : couleurs.texteSecondaire} />
-              </Pressable>
-              <Pressable onPress={() => setMembres((l) => l.filter((x) => x.id !== m.id))} hitSlop={6} accessibilityLabel={`Retirer ${m.nom}`}>
-                <Ionicons name="close-circle" size={22} color={couleurs.danger} />
-              </Pressable>
+              <BoutonIcone icone="arrow-up" libelle={`Monter ${m.nom}`} onPress={() => deplacer(i, -1)} desactive={i === 0} />
+              <BoutonIcone icone="arrow-down" libelle={`Descendre ${m.nom}`} onPress={() => deplacer(i, 1)} desactive={i === membres.length - 1} />
+              <View style={{ width: 4 }} />
+              <BoutonIcone
+                icone="trash-outline"
+                libelle={`Retirer ${m.nom}`}
+                couleur={couleurs.danger}
+                fond={couleurs.dangerClair}
+                onPress={() => setMembres((l) => l.filter((x) => x.id !== m.id))}
+              />
             </View>
           ))}
         </Carte>
@@ -209,9 +210,10 @@ const styles = StyleSheet.create({
   rangee: { flexDirection: 'row', gap: 10 },
   libelle: { fontSize: 14, fontWeight: '600', color: couleurs.texte, marginBottom: 6 },
   lien: { color: couleurs.primaire, fontWeight: '600', fontSize: 14 },
+  lienBouton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
   aide: { fontSize: 13, color: couleurs.texteSecondaire },
   erreur: { color: couleurs.danger, fontSize: 12, marginTop: 6 },
-  membre: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  membre: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
   separateur: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: couleurs.bordure },
   rang: { width: 28, height: 28, borderRadius: 14, backgroundColor: couleurs.primaireClair, alignItems: 'center', justifyContent: 'center' },
   rangTexte: { color: couleurs.primaire, fontWeight: '700' },

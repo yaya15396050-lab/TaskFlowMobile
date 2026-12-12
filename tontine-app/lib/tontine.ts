@@ -126,3 +126,17 @@ export function formatMontant(montant: number, devise: string): string {
   const entier = Math.round(montant).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return `${entier} ${devise}`;
 }
+
+/**
+ * Échange les places de passage i et j. Refusé (null) si l'un des deux tours a déjà
+ * été versé : le bénéficiaire d'une cagnotte remise ne peut plus changer.
+ * Les cotisations restent liées au tour, donc rien d'autre n'est à recalculer.
+ */
+export function echangerOrdre(t: Tontine, i: number, j: number): Tontine | null {
+  const n = nombreDeTours(t);
+  if (i === j || i < 0 || j < 0 || i >= n || j >= n) return null;
+  if (t.toursVerses.includes(i) || t.toursVerses.includes(j)) return null;
+  const membres = [...t.membres];
+  [membres[i], membres[j]] = [membres[j], membres[i]];
+  return { ...t, membres };
+}

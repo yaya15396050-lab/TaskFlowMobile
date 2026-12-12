@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Badge, BarreProgression, Bouton, Carte, EtatVide, Kpi, TitreSection } from '@/components/ui';
+import { Badge, BarreProgression, Bouton, BoutonIcone, Carte, EtatVide, Kpi, TitreSection } from '@/components/ui';
 import { useConfirmation } from '@/components/confirmation';
 import { couleurs } from '@/constants/theme';
 import { useTontines } from '@/context/TontinesContext';
@@ -24,7 +24,8 @@ import { partagerRapport } from '@/services/rapport';
 export default function DetailTontine() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { obtenir, supprimer, definirRappels, chargement } = useTontines();
+  const { obtenir, supprimer, definirRappels, echangerPlaces, chargement } = useTontines();
+  const [editionOrdre, setEditionOrdre] = useState(false);
   const [export_, setExport] = useState(false);
   const t = obtenir(id);
   const demander = useConfirmation();
@@ -160,7 +161,27 @@ export default function DetailTontine() {
           })}
         </Carte>
 
-        <TitreSection>Membres</TitreSection>
+        <TitreSection
+          action={
+            enCours !== null && t.membres.length > 1 ? (
+              <Pressable
+                onPress={() => setEditionOrdre((v) => !v)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.lienBouton, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Ionicons name={editionOrdre ? 'checkmark' : 'swap-vertical'} size={16} color={couleurs.primaire} />
+                <Text style={styles.lien}>{editionOrdre ? 'Terminé' : "Modifier l'ordre"}</Text>
+              </Pressable>
+            ) : undefined
+          }
+        >
+          Membres et ordre de passage
+        </TitreSection>
+        {editionOrdre && (
+          <Text style={[styles.aide, { marginBottom: 8 }]}>
+            Utilisez les flèches pour changer qui reçoit la cagnotte à quel tour. Les membres déjà servis (cadenas) ne bougent plus.
+          </Text>
+        )}
         <Carte style={{ paddingVertical: 4 }}>
           {t.membres.map((membre, idx) => {
             const payes = t.paiements.filter((p) => p.membreId === membre.id);
@@ -168,7 +189,9 @@ export default function DetailTontine() {
             const penalites = payes.reduce((sum, p) => sum + p.penalite, 0);
             return (
               <View key={membre.id} style={[styles.ligne, idx > 0 && styles.separateur]}>
-                <Ionicons name="person-circle-outline" size={28} color={couleurs.primaire} />
+                <View style={styles.rang}>
+                  <Text style={styles.rangTexte}>{idx + 1}</Text>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.ligneTitre}>{membre.nom}</Text>
                   <Text style={styles.aide}>
@@ -180,7 +203,28 @@ export default function DetailTontine() {
                     {penalites > 0 ? ` · ${m(penalites)} de pénalités` : ''}
                   </Text>
                 </View>
-                {retards > 0 && <Badge libelle={`${retards} retard${retards > 1 ? 's' : ''}`} fond={couleurs.dangerClair} texte={couleurs.danger} />}
+                {editionOrdre ? (
+                  t.toursVerses.includes(idx) ? (
+                    <Ionicons name="lock-closed" size={20} color={couleurs.texteSecondaire} accessibilityLabel="Cagnotte déjà versée" />
+                  ) : (
+                    <>
+                      <BoutonIcone
+                        icone="arrow-up"
+                        libelle={`Monter ${membre.nom}`}
+                        desactive={idx === 0 || t.toursVerses.includes(idx - 1)}
+                        onPress={() => echangerPlaces(t.id, idx, idx - 1)}
+                      />
+                      <BoutonIcone
+                        icone="arrow-down"
+                        libelle={`Descendre ${membre.nom}`}
+                        desactive={idx === t.membres.length - 1 || t.toursVerses.includes(idx + 1)}
+                        onPress={() => echangerPlaces(t.id, idx, idx + 1)}
+                      />
+                    </>
+                  )
+                ) : (
+                  retards > 0 && <Badge libelle={`${retards} retard${retards > 1 ? 's' : ''}`} fond={couleurs.dangerClair} texte={couleurs.danger} />
+                )}
               </View>
             );
           })}
@@ -232,4 +276,6 @@ const styles = StyleSheet.create({
   montant: { fontSize: 14, fontWeight: '700' },
   rang: { width: 30, height: 30, borderRadius: 15, backgroundColor: couleurs.primaireClair, alignItems: 'center', justifyContent: 'center' },
   rangTexte: { color: couleurs.primaire, fontWeight: '700' },
+  lienBouton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
+  lien: { color: couleurs.primaire, fontWeight: '600', fontSize: 14 },
 });

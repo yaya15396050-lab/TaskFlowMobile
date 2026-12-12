@@ -101,6 +101,39 @@ export function Bouton({
   );
 }
 
+/** Bouton d'icône avec une zone tactile de 44 px (taille minimale confortable au doigt). */
+export function BoutonIcone({
+  icone,
+  onPress,
+  libelle,
+  desactive,
+  couleur = couleurs.primaire,
+  fond = couleurs.primaireClair,
+}: {
+  icone: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+  libelle: string;
+  desactive?: boolean;
+  couleur?: string;
+  fond?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={libelle}
+      accessibilityState={{ disabled: !!desactive }}
+      onPress={onPress}
+      disabled={desactive}
+      style={({ pressed }) => [
+        styles.boutonIcone,
+        { backgroundColor: desactive ? 'transparent' : fond, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Ionicons name={icone} size={22} color={desactive ? couleurs.bordure : couleur} />
+    </Pressable>
+  );
+}
+
 export function Champ({ libelle, erreur, aide, ...props }: TextInputProps & { libelle: string; erreur?: string; aide?: string }) {
   return (
     <View style={styles.champ}>
@@ -170,8 +203,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: couleurs.bordure,
   },
-  titreSection: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 8 },
-  titreSectionTexte: { fontSize: 13, fontWeight: '700', color: couleurs.texteSecondaire, textTransform: 'uppercase', letterSpacing: 0.6 },
+  titreSection: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 20, marginBottom: 8, minHeight: 24 },
+  titreSectionTexte: { flex: 1, fontSize: 13, fontWeight: '700', color: couleurs.texteSecondaire, textTransform: 'uppercase', letterSpacing: 0.6 },
   kpi: { flex: 1, minWidth: 140, backgroundColor: couleurs.carte, borderRadius: rayon, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: couleurs.bordure },
   kpiLibelle: { fontSize: 12, color: couleurs.texteSecondaire },
   kpiValeur: { fontSize: 17, fontWeight: '700', marginTop: 4 },
@@ -179,6 +212,7 @@ const styles = StyleSheet.create({
   badgeTexte: { fontSize: 12, fontWeight: '600' },
   bouton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, minHeight: 48 },
   boutonTexte: { fontSize: 15, fontWeight: '600' },
+  boutonIcone: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   champ: { marginBottom: 14 },
   champLibelle: { fontSize: 14, fontWeight: '600', color: couleurs.texte, marginBottom: 6 },
   champInput: { backgroundColor: couleurs.carte, borderWidth: 1, borderColor: couleurs.bordure, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: couleurs.texte },

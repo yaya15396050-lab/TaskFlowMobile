@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { aujourdhui } from '@/lib/dates';
-import { paiementDe, penalitePour } from '@/lib/tontine';
+import { echangerOrdre, paiementDe, penalitePour } from '@/lib/tontine';
 import type { Tontine } from '@/lib/types';
 import { synchroniserRappels, supprimerRappels } from '@/services/rappels';
 import { chargerTontines, nouvelId, sauvegarderTontines } from '@/services/stockage';
@@ -16,6 +16,7 @@ interface TontinesContextValue {
   enregistrerPaiement: (tontineId: string, membreId: string, tour: number, date?: string) => Promise<void>;
   annulerPaiement: (tontineId: string, membreId: string, tour: number) => Promise<void>;
   basculerVersement: (tontineId: string, tour: number) => Promise<void>;
+  echangerPlaces: (tontineId: string, i: number, j: number) => Promise<void>;
   definirRappels: (tontineId: string, actifs: boolean) => Promise<void>;
 }
 
@@ -97,6 +98,12 @@ export function TontinesProvider({ children }: { children: React.ReactNode }) {
             ? t.toursVerses.filter((x) => x !== tour)
             : [...t.toursVerses, tour].sort((a, b) => a - b),
         }));
+        if (t) synchroniserRappels(t).catch(() => {});
+      },
+
+      echangerPlaces: async (tontineId, i, j) => {
+        const t = await modifier(tontineId, (t) => echangerOrdre(t, i, j) ?? t);
+        // Les rappels citent le bénéficiaire : on les replanifie.
         if (t) synchroniserRappels(t).catch(() => {});
       },
 

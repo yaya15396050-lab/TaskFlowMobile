@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { echeanceDuTour, estDateValide } from './dates.ts';
 import {
   cagnotteDuTour,
+  echangerOrdre,
   echeancesFutures,
   formatMontant,
   impayes,
@@ -87,4 +88,13 @@ test('tour en cours avance avec les versements', () => {
 
 test('format des montants', () => {
   assert.equal(formatMontant(1250000, 'FCFA'), '1 250 000 FCFA');
+});
+
+test("changement d'ordre : interdit sur un tour déjà versé", () => {
+  const t = tontine({ toursVerses: [0] });
+  assert.equal(echangerOrdre(t, 0, 1), null);
+  assert.equal(echangerOrdre(t, 2, 3), null);
+  const r = echangerOrdre(t, 1, 2);
+  assert.deepEqual(r?.membres.map((m) => m.id), ['a', 'c', 'b']);
+  assert.deepEqual(t.membres.map((m) => m.id), ['a', 'b', 'c']);
 });
